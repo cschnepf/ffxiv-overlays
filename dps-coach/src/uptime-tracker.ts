@@ -1,4 +1,5 @@
 import type { Interval, LogEvent } from '@ffxiv/core';
+import { type PullChange, PullState } from './pull';
 import { type GcdUse, type Heat, activeIntervals, gcdIntervals, heat, speedFactor, uptimePct } from './uptime';
 
 export type RecastLookup = (actionId: number) => number | undefined;
@@ -16,6 +17,7 @@ const BASE_RECAST_SEC = 2.5;
 const isEnemy = (id: string) => id.startsWith('4');
 
 export class UptimeTracker {
+  private readonly pull = new PullState();
   private combatStart: number | null = null;
   private combatEnd = Infinity;
   private deadSince: number | null = null;
@@ -35,8 +37,7 @@ export class UptimeTracker {
   handle(event: LogEvent): void {
     switch (event.type) {
       case 'inCombat':
-        // Striking dummies keep the game's combat flag on indefinitely; ACT's encounter flag drops after idle time.
-        return this.onCombat(event.t, event.inActCombat && event.inGameCombat);
+        return this.onPullChange(event.t, this.pull.change(event));
       case 'castStart':
         if (event.sourceId === this.meId && event.castSec > 0 && this.recastOf(event.actionId) !== undefined) {
           this.pendingCast = { t: event.t, actionId: event.actionId, castSec: event.castSec };
@@ -79,9 +80,9 @@ export class UptimeTracker {
     };
   }
 
-  private onCombat(t: number, inCombat: boolean): void {
-    if (inCombat && (this.combatStart === null || this.combatEnd !== Infinity)) this.startPull(t);
-    else if (!inCombat && this.combatStart !== null && this.combatEnd === Infinity) this.combatEnd = t;
+  private onPullChange(t: number, change: PullChange): void {
+    if (change === 'start') this.startPull(t);
+    else if (change === 'end' && this.combatStart !== null) this.combatEnd = t;
   }
 
   private startPull(t: number): void {
