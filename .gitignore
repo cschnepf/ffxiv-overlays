@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env*
+.vscode/
+.idea/
+.claude/worktrees/
+# raw ACT logs contain party members' names: only scrubbed fixtures get committed
+raw-logs/

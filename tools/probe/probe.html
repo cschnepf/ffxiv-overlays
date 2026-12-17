@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overlay probe</title>
+<script src="https://overlayplugin.github.io/OverlayPlugin/assets/shared/common.min.js"></script>
+<style>
+  body { margin: 0; padding: 8px; font: 12px/1.35 Consolas, monospace; color: #e8e8e8; background: rgba(15, 18, 24, 0.82); }
+  h1 { font-size: 13px; margin: 0 0 6px; color: #9ad; }
+  section { margin-bottom: 8px; }
+  .k { color: #9ad; }
+  .ok { color: #7d7; }
+  .bad { color: #e77; }
+  pre { white-space: pre-wrap; word-break: break-all; margin: 2px 0; max-height: 140px; overflow: auto; }
+  button { font: inherit; margin-right: 4px; }
+</style>
+</head>
+<body>
+<h1>Overlay probe (temporary test page)</h1>
+
+<section><span class="k">Events:</span> <span id="status" class="bad">waiting for OverlayPlugin…</span></section>
+<section><span class="k">Player:</span> <span id="player">?</span> &nbsp; <span class="k">Zone:</span> <span id="zone">?</span></section>
+<section><span class="k">Saved-data test:</span> <span id="storage">?</span></section>
+<section><span class="k">Line counts:</span> <pre id="counts"></pre></section>
+<section><span class="k">Last PlayerStats (12):</span> <pre id="stats">none yet (change zone or gear)</pre></section>
+<section><span class="k">Last ContentFinderSettings (265):</span> <pre id="cf">none yet</pre></section>
+<section><span class="k">My last 8 actions (21/22), bonus = top byte of damage:</span> <pre id="actions"></pre></section>
+<section><span class="k">My CombatantMemory (261) keys seen:</span> <pre id="mem"></pre></section>
+<section>
+  <button id="combatants">Dump my getCombatants</button>
+  <button id="lodestone">Test Lodestone fetch</button>
+  <button id="copy">Copy report</button>
+  <pre id="out"></pre>
+</section>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const counts = {};
+const memKeys = new Set();
+const actions = [];
+const report = {};
+let myId = null;
+
+const storageKey = 'probe.loadCount';
+const loads = Number(localStorage.getItem(storageKey) || 0) + 1;
+localStorage.setItem(storageKey, String(loads));
+$('storage').textContent = `loaded ${loads} time(s); restart ACT and the count should keep going up`;
+report.loads = loads;
+
+function decodeDamage(field) {
+  const hex = (field || '0').padStart(8, '0');
+  return { hex, bonusPct: parseInt(hex.slice(0, 2), 16) };
+}
+
+function onLogLine(e) {
+  const line = e.line;
+  const type = line[0];
+  counts[type] = (counts[type] || 0) + 1;
+
+  if (type === '12') {
+    const names = ['type','time','job','str','dex','vit','int','mnd','pie','attackPower','directHit','crit','attackMagic','healMagic','det','skillSpeed','spellSpeed','?','tenacity'];
+    const stats = {};
+    names.forEach((n, i) => { if (i > 1 && n !== '?') stats[n] = line[i]; });
+    report.playerStats = stats;
+    $('stats').textContent = JSON.stringify(stats);
+  } else if (type === '265') {
+    report.contentFinder = { zoneId: line[2], zone: line[3], inCF: line[4], levelSync: line[9] };
+    $('cf').textContent = JSON.stringify(report.contentFinder);
+  } else if ((type === '21' || type === '22') && line[2] === myId && Number(line[45]) === 0) {
+    const { hex, bonusPct } = decodeDamage(line[9]);
+    actions.unshift(`${line[5]} (id ${line[4]}) flags=${line[8]} dmg=${hex} bonus=${bonusPct}% targets=${line[46]}`);
+    actions.length = Math.min(actions.length, 8);
+    $('actions').textContent = actions.join('\n');
+    report.lastActions = actions.slice();
+  } else if (type === '261' && line[3] === myId) {
+    for (let i = 4; i + 1 < line.length; i += 2) if (line[i]) memKeys.add(line[i]);
+    report.combatantMemoryKeys = [...memKeys].sort();
+    $('mem').textContent = report.combatantMemoryKeys.join(', ');
+  }
+}
+
+function renderCounts() {
+  $('counts').textContent = Object.keys(counts).sort((a, b) => a - b).map(k => `${k}:${counts[k]}`).join('  ');
+  report.lineCounts = counts;
+}
+
+addOverlayListener('LogLine', onLogLine);
+addOverlayListener('ChangePrimaryPlayer', e => {
+  myId = Number(e.charID).toString(16).toUpperCase();
+  $('player').textContent = `${e.charName} (${myId})`;
+  $('status').textContent = 'connected';
+  $('status').className = 'ok';
+});
+addOverlayListener('ChangeZone', e => {
+  $('zone').textContent = e.zoneID;
+  report.zoneId = e.zoneID;
+});
+startOverlayEvents();
+setInterval(renderCounts, 1000);
+
+$('combatants').onclick = async () => {
+  try {
+    const res = await callOverlayHandler({ call: 'getCombatants', ids: [parseInt(myId, 16)] });
+    const me = (res.combatants || [])[0] || {};
+    report.combatantKeys = Object.keys(me).sort();
+    $('out').textContent = 'getCombatants keys:\n' + report.combatantKeys.join(', ') + '\n\n' + JSON.stringify(me, null, 1);
+  } catch (err) {
+    report.combatantError = String(err);
+    $('out').textContent = 'getCombatants failed: ' + err;
+  }
+};
+
+$('lodestone').onclick = async () => {
+  try {
+    const res = await fetch('https://na.finalfantasyxiv.com/lodestone/', { mode: 'cors' });
+    const text = await res.text();
+    report.lodestone = `ok: HTTP ${res.status}, ${text.length} chars`;
+  } catch (err) {
+    report.lodestone = 'blocked: ' + err;
+  }
+  $('out').textContent = 'Lodestone fetch: ' + report.lodestone;
+};
+
+$('copy').onclick = async () => {
+  const text = JSON.stringify(report, null, 1);
+  try { await navigator.clipboard.writeText(text); $('out').textContent = 'Report copied. Paste it to Claude.'; }
+  catch { $('out').textContent = text; }
+};
+</script>
+</body>
+</html>
