@@ -5,33 +5,28 @@
 <title>Overlay probe</title>
 <script src="https://overlayplugin.github.io/OverlayPlugin/assets/shared/common.min.js"></script>
 <style>
-  body { margin: 0; padding: 8px; font: 12px/1.35 Consolas, monospace; color: #e8e8e8; background: rgba(15, 18, 24, 0.82); }
-  h1 { font-size: 13px; margin: 0 0 6px; color: #9ad; }
-  section { margin-bottom: 8px; }
+  body { margin: 0; padding: 6px; font: 11px/1.3 Consolas, monospace; color: #e8e8e8; background: rgba(15, 18, 24, 0.82); }
+  div { margin-bottom: 4px; }
   .k { color: #9ad; }
   .ok { color: #7d7; }
   .bad { color: #e77; }
-  pre { white-space: pre-wrap; word-break: break-all; margin: 2px 0; max-height: 140px; overflow: auto; }
-  button { font: inherit; margin-right: 4px; }
+  pre { white-space: pre-wrap; word-break: break-all; margin: 1px 0; max-height: 90px; overflow: auto; }
+  button { font: inherit; margin: 0 3px 3px 0; }
 </style>
 </head>
 <body>
-<h1>Overlay probe (temporary test page)</h1>
-
-<section><span class="k">Events:</span> <span id="status" class="bad">waiting for OverlayPlugin…</span></section>
-<section><span class="k">Player:</span> <span id="player">?</span> &nbsp; <span class="k">Zone:</span> <span id="zone">?</span></section>
-<section><span class="k">Saved-data test:</span> <span id="storage">?</span></section>
-<section><span class="k">Line counts:</span> <pre id="counts"></pre></section>
-<section><span class="k">Last PlayerStats (12):</span> <pre id="stats">none yet (change zone or gear)</pre></section>
-<section><span class="k">Last ContentFinderSettings (265):</span> <pre id="cf">none yet</pre></section>
-<section><span class="k">My last 8 actions (21/22), bonus = top byte of damage:</span> <pre id="actions"></pre></section>
-<section><span class="k">My CombatantMemory (261) keys seen:</span> <pre id="mem"></pre></section>
-<section>
-  <button id="combatants">Dump my getCombatants</button>
-  <button id="lodestone">Test Lodestone fetch</button>
+<div>
+  <button id="combatants">Dump getCombatants</button>
+  <button id="lodestone">Test Lodestone</button>
   <button id="copy">Copy report</button>
   <pre id="out"></pre>
-</section>
+</div>
+<div><span id="status" class="bad">waiting for events…</span> · <span class="k">me:</span> <span id="player">?</span> · <span class="k">zone:</span> <span id="zone">?</span> · <span class="k">loads:</span> <span id="storage">?</span></div>
+<div><span class="k">My actions (bonus = positional/combo %):</span><pre id="actions">none yet</pre></div>
+<div><span class="k">Stats (12):</span><pre id="stats">none yet (changes on zone or gear change)</pre></div>
+<div><span class="k">CF settings (265):</span> <span id="cf">none yet</span></div>
+<div><span class="k">My 261 keys:</span><pre id="mem"></pre></div>
+<div><span class="k">Line counts:</span><pre id="counts"></pre></div>
 
 <script>
 'use strict';
@@ -45,7 +40,33 @@ let myId = null;
 const storageKey = 'probe.loadCount';
 const loads = Number(localStorage.getItem(storageKey) || 0) + 1;
 localStorage.setItem(storageKey, String(loads));
-$('storage').textContent = `loaded ${loads} time(s); restart ACT and the count should keep going up`;
+$('storage').textContent = `${loads} (should keep rising after an ACT restart)`;
+
+function setMe(idHex, name, via) {
+  if (!idHex) return;
+  myId = idHex.toUpperCase();
+  report.meVia = via;
+  $('player').textContent = `${name || '?'} (${myId}, via ${via})`;
+}
+
+function markConnected() {
+  if ($('status').className === 'ok') return;
+  $('status').textContent = 'events flowing';
+  $('status').className = 'ok';
+}
+
+// The game only announces the primary player on login/zone change, so ask for it directly.
+async function findMeViaCombatants() {
+  if (myId) return;
+  try {
+    const res = await callOverlayHandler({ call: 'getCombatants' });
+    const me = (res && res.combatants || [])[0];
+    if (me && me.ID) setMe(Number(me.ID).toString(16), me.Name, 'getCombatants');
+  } catch (err) {
+    report.findMeError = String(err);
+  }
+  if (!myId) setTimeout(findMeViaCombatants, 3000);
+}
 report.loads = loads;
 
 function decodeDamage(field) {
@@ -57,8 +78,11 @@ function onLogLine(e) {
   const line = e.line;
   const type = line[0];
   counts[type] = (counts[type] || 0) + 1;
+  markConnected();
 
-  if (type === '12') {
+  if (type === '02') {
+    setMe(line[2], line[3], 'log line 02');
+  } else if (type === '12') {
     const names = ['type','time','job','str','dex','vit','int','mnd','pie','attackPower','directHit','crit','attackMagic','healMagic','det','skillSpeed','spellSpeed','?','tenacity'];
     const stats = {};
     names.forEach((n, i) => { if (i > 1 && n !== '?') stats[n] = line[i]; });
@@ -87,10 +111,8 @@ function renderCounts() {
 
 addOverlayListener('LogLine', onLogLine);
 addOverlayListener('ChangePrimaryPlayer', e => {
-  myId = Number(e.charID).toString(16).toUpperCase();
-  $('player').textContent = `${e.charName} (${myId})`;
-  $('status').textContent = 'connected';
-  $('status').className = 'ok';
+  markConnected();
+  setMe(Number(e.charID).toString(16), e.charName, 'ChangePrimaryPlayer');
 });
 addOverlayListener('ChangeZone', e => {
   $('zone').textContent = e.zoneID;
@@ -98,10 +120,11 @@ addOverlayListener('ChangeZone', e => {
 });
 startOverlayEvents();
 setInterval(renderCounts, 1000);
+findMeViaCombatants();
 
 $('combatants').onclick = async () => {
   try {
-    const res = await callOverlayHandler({ call: 'getCombatants', ids: [parseInt(myId, 16)] });
+    const res = await callOverlayHandler(myId ? { call: 'getCombatants', ids: [parseInt(myId, 16)] } : { call: 'getCombatants' });
     const me = (res.combatants || [])[0] || {};
     report.combatantKeys = Object.keys(me).sort();
     $('out').textContent = 'getCombatants keys:\n' + report.combatantKeys.join(', ') + '\n\n' + JSON.stringify(me, null, 1);
