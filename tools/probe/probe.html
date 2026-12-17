@@ -27,6 +27,7 @@
 <div><span class="k">CF settings (265):</span> <span id="cf">none yet</span></div>
 <div><span class="k">My 261 keys:</span><pre id="mem"></pre></div>
 <div><span class="k">Line counts:</span><pre id="counts"></pre></div>
+<div><span class="k">Full report (auto-updates):</span><pre id="report" style="max-height:none"></pre></div>
 
 <script>
 'use strict';
@@ -121,6 +122,15 @@ addOverlayListener('ChangeZone', e => {
 startOverlayEvents();
 setInterval(renderCounts, 1000);
 findMeViaCombatants();
+
+// Clicks may never reach the page if the overlay has clickthrough on, so run the tests unprompted
+// and keep the full report on screen for copy/paste.
+(async function autoRunTests() {
+  while (!myId) await new Promise(r => setTimeout(r, 1000));
+  await $('combatants').onclick();
+  await $('lodestone').onclick();
+})();
+setInterval(() => { $('report').textContent = JSON.stringify(report, null, 1); }, 2000);
 
 $('combatants').onclick = async () => {
   try {
