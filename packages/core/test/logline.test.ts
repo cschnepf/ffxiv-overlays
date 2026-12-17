@@ -69,9 +69,9 @@ describe('parseLogLine', () => {
     expect(parseLogLine(line)).toMatchObject({ type: 'death', targetId: '40000001', sourceId: '10AAAAAA' });
   });
 
-  it('parses the in-game combat flag', () => {
+  it('parses the ACT and in-game combat flags', () => {
     const line = split('260|2026-12-17T12:10:40.3780000-07:00|0|1|1|0|hash');
-    expect(parseLogLine(line)).toMatchObject({ type: 'inCombat', inGameCombat: true });
+    expect(parseLogLine(line)).toMatchObject({ type: 'inCombat', inActCombat: false, inGameCombat: true });
   });
 
   it('parses player stats without keeping the content id', () => {

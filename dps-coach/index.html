@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DPS Coach</title>
+<style>
+  html, body { margin: 0; background: transparent; color: #eee; font: 13px/1.3 "Segoe UI", sans-serif; text-shadow: 0 0 3px #000, 0 0 2px #000; overflow: hidden; }
+  .card { padding: 6px 10px; }
+  .label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+  .value { font-size: 32px; font-weight: 600; }
+  .cold { color: #6fb7ff; } .warm { color: #ffd166; } .hot { color: #ff6b5b; } .idle { color: #aaa; }
+  .detail { font-size: 12px; opacity: .85; }
+</style>
+<script src="https://overlayplugin.github.io/OverlayPlugin/assets/shared/common.min.js"></script>
+</head>
+<body>
+<div class="card">
+  <div class="label">GCD uptime</div>
+  <div id="uptime" class="value idle">—</div>
+  <div id="detail" class="detail">waiting for a pull</div>
+</div>
+<script src="dist/coach.js"></script>
+</body>
+</html>

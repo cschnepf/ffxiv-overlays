@@ -7,7 +7,7 @@ const MOB = '40000001';
 const GCDS: Record<number, number> = { 0x35: 2.5, 0xdf0: 2.5 };
 const lookup = (id: number) => GCDS[id];
 
-const combat = (t: number, on: boolean): LogEvent => ({ type: 'inCombat', t, inGameCombat: on });
+const combat = (t: number, on: boolean, game = on): LogEvent => ({ type: 'inCombat', t, inActCombat: on, inGameCombat: game });
 const hit = (t: number, actionId: number, sourceId = ME, targetIndex = 0): LogEvent => ({
   type: 'ability', t, sourceId, actionId, actionName: '', targetId: MOB, damage: 100, bonusPct: 0,
   targetCurrentHp: 1, targetMaxHp: 2, targetIndex, targetCount: 1,
@@ -71,6 +71,15 @@ describe('UptimeTracker', () => {
   it('freezes the last pull once combat ends', () => {
     const tracker = track([combat(0, true), hit(0, 0x35), hit(2.5, 0x35), combat(5, false)]);
     expect(tracker.snapshot(60)).toMatchObject({ pct: 100, activeSec: 5 });
+  });
+
+  it('ends the pull when ACT ends the encounter even if the game still shows combat', () => {
+    const tracker = track([combat(0, true), hit(0, 0x35), hit(2.5, 0x35), combat(5, false, true), combat(50, true), hit(50, 0x35)]);
+    expect(tracker.snapshot(52.5)).toMatchObject({ pct: 100, gcdCount: 1, activeSec: 2.5 });
+  });
+
+  it('does not start a pull from game combat alone', () => {
+    expect(track([combat(0, false, true), hit(0, 0x35)]).snapshot(5)).toBeNull();
   });
 
   it('applies the optional grace period', () => {

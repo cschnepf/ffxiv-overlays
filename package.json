@@ -10,10 +10,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "esbuild dps-coach/src/main.ts --bundle --format=iife --target=chrome100 --outfile=dps-coach/dist/coach.js"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.2",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }

@@ -1,0 +1,55 @@
+import { parseLogLine } from '@ffxiv/core';
+import gcdRecasts from '../data/gcd-actions.json';
+import { UptimeTracker } from './uptime-tracker';
+import { uptimeView } from './view-model';
+
+declare function addOverlayListener(event: string, cb: (e: any) => void): void;
+declare function startOverlayEvents(): void;
+declare function callOverlayHandler(msg: object): Promise<any>;
+
+const RENDER_MS = 250;
+const recasts = gcdRecasts as Record<string, number>;
+const recastOf = (id: number) => recasts[id];
+const graceSec = Number(new URLSearchParams(location.search).get('grace') ?? 0);
+
+let tracker: UptimeTracker | null = null;
+let lastLogT = 0;
+let lastLogWall = 0;
+
+const $ = (id: string) => document.getElementById(id)!;
+
+function setMe(id: number | string) {
+  const hex = typeof id === 'number' ? id.toString(16).toUpperCase() : id.toUpperCase();
+  tracker = new UptimeTracker(hex, recastOf, { graceSec });
+}
+
+async function findMe() {
+  const result = await callOverlayHandler({ call: 'getCombatants' });
+  const me = result?.combatants?.[0];
+  if (me?.ID) setMe(me.ID);
+  else setTimeout(findMe, 3000);
+}
+
+function logNow(): number {
+  return lastLogT + (Date.now() / 1000 - lastLogWall);
+}
+
+function render() {
+  const view = uptimeView(tracker?.snapshot(logNow()) ?? null);
+  $('uptime').textContent = view.value;
+  $('uptime').className = `value ${view.heat}`;
+  $('detail').textContent = view.detail;
+}
+
+addOverlayListener('LogLine', (e) => {
+  const event = parseLogLine(e.line);
+  if (!event) return;
+  lastLogT = event.t;
+  lastLogWall = Date.now() / 1000;
+  tracker?.handle(event);
+});
+addOverlayListener('ChangePrimaryPlayer', (e) => setMe(e.charID));
+startOverlayEvents();
+findMe();
+setInterval(render, RENDER_MS);
+render();
