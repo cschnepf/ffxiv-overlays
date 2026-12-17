@@ -1,0 +1,90 @@
+{
+ "56": {
+  "name": "Snap Punch",
+  "side": "flank"
+ },
+ "66": {
+  "name": "Demolish",
+  "side": "rear"
+ },
+ "88": {
+  "name": "Chaos Thrust",
+  "side": "rear"
+ },
+ "2255": {
+  "name": "Aeolian Edge",
+  "side": "rear"
+ },
+ "2258": {
+  "name": "Trick Attack",
+  "side": "rear"
+ },
+ "3554": {
+  "name": "Fang and Claw",
+  "side": "flank"
+ },
+ "3556": {
+  "name": "Wheeling Thrust",
+  "side": "rear"
+ },
+ "3563": {
+  "name": "Armor Crush",
+  "side": "flank"
+ },
+ "7481": {
+  "name": "Gekko",
+  "side": "rear"
+ },
+ "7482": {
+  "name": "Kasha",
+  "side": "flank"
+ },
+ "24382": {
+  "name": "Gibbet",
+  "side": "flank"
+ },
+ "24383": {
+  "name": "Gallows",
+  "side": "rear"
+ },
+ "25772": {
+  "name": "Chaotic Spring",
+  "side": "rear"
+ },
+ "34610": {
+  "name": "Flanksting Strike",
+  "side": "flank"
+ },
+ "34611": {
+  "name": "Flanksbane Fang",
+  "side": "flank"
+ },
+ "34612": {
+  "name": "Hindsting Strike",
+  "side": "rear"
+ },
+ "34613": {
+  "name": "Hindsbane Fang",
+  "side": "rear"
+ },
+ "34621": {
+  "name": "Hunter's Coil",
+  "side": "flank"
+ },
+ "34622": {
+  "name": "Swiftskin's Coil",
+  "side": "rear"
+ },
+ "36947": {
+  "name": "Pouncing Coeurl",
+  "side": "flank"
+ },
+ "36970": {
+  "name": "Executioner's Gibbet",
+  "side": "flank"
+ },
+ "36971": {
+  "name": "Executioner's Gallows",
+  "side": "rear"
+ }
+}
