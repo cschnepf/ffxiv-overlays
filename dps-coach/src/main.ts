@@ -1,5 +1,7 @@
 import { parseLogLine } from '@ffxiv/core';
 import gcdRecasts from '../data/gcd-actions.json';
+import positionalTable from '../data/positionals.json';
+import { type PositionalTable, PositionalTracker, positionalsView } from './positionals';
 import { UptimeTracker } from './uptime-tracker';
 import { uptimeView } from './view-model';
 
@@ -13,6 +15,7 @@ const recastOf = (id: number) => recasts[id];
 const graceSec = Number(new URLSearchParams(location.search).get('grace') ?? 0);
 
 let tracker: UptimeTracker | null = null;
+let positionals: PositionalTracker | null = null;
 let lastLogT = 0;
 let lastLogWall = 0;
 
@@ -21,6 +24,7 @@ const $ = (id: string) => document.getElementById(id)!;
 function setMe(id: number | string) {
   const hex = typeof id === 'number' ? id.toString(16).toUpperCase() : id.toUpperCase();
   tracker = new UptimeTracker(hex, recastOf, { graceSec });
+  positionals = new PositionalTracker(hex, positionalTable as unknown as PositionalTable);
 }
 
 async function findMe() {
@@ -39,6 +43,13 @@ function render() {
   $('uptime').textContent = view.value;
   $('uptime').className = `value ${view.heat}`;
   $('detail').textContent = view.detail;
+  const lines = positionalsView(positionals?.snapshot() ?? []);
+  $('positionals').replaceChildren(...lines.map(({ text, missed }) => {
+    const div = document.createElement('div');
+    div.textContent = text;
+    if (missed) div.className = 'missed';
+    return div;
+  }));
 }
 
 addOverlayListener('LogLine', (e) => {
@@ -47,6 +58,7 @@ addOverlayListener('LogLine', (e) => {
   lastLogT = event.t;
   lastLogWall = Date.now() / 1000;
   tracker?.handle(event);
+  positionals?.handle(event);
 });
 addOverlayListener('ChangePrimaryPlayer', (e) => setMe(e.charID));
 startOverlayEvents();

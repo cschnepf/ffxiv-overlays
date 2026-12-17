@@ -10,6 +10,9 @@
   .value { font-size: 32px; font-weight: 600; }
   .cold { color: #6fb7ff; } .warm { color: #ffd166; } .hot { color: #ff6b5b; } .idle { color: #aaa; }
   .detail { font-size: 12px; opacity: .85; }
+  #positionals { margin-top: 4px; font-size: 12px; }
+  #positionals:empty { display: none; }
+  .missed { color: #ff9f5b; }
 </style>
 <script src="https://overlayplugin.github.io/OverlayPlugin/assets/shared/common.min.js"></script>
 </head>
@@ -18,6 +21,7 @@
   <div class="label">GCD uptime</div>
   <div id="uptime" class="value idle">—</div>
   <div id="detail" class="detail">waiting for a pull</div>
+  <div id="positionals"></div>
 </div>
 <script src="dist/coach.js"></script>
 </body>
