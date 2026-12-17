@@ -1,0 +1,1 @@
+{ "name": "dps-coach", "private": true, "type": "module", "dependencies": { "@ffxiv/core": "*" } }
