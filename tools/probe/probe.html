@@ -70,8 +70,8 @@ async function findMeViaCombatants() {
 }
 report.loads = loads;
 
-function decodeDamage(field) {
-  const hex = (field || '0').padStart(8, '0');
+function decodeBonus(flags) {
+  const hex = (flags || "0").padStart(8, "0");
   return { hex, bonusPct: parseInt(hex.slice(0, 2), 16) };
 }
 
@@ -93,8 +93,8 @@ function onLogLine(e) {
     report.contentFinder = { zoneId: line[2], zone: line[3], inCF: line[4], levelSync: line[9] };
     $('cf').textContent = JSON.stringify(report.contentFinder);
   } else if ((type === '21' || type === '22') && line[2] === myId && Number(line[45]) === 0) {
-    const { hex, bonusPct } = decodeDamage(line[9]);
-    actions.unshift(`${line[5]} (id ${line[4]}) flags=${line[8]} dmg=${hex} bonus=${bonusPct}% targets=${line[46]}`);
+    const { hex, bonusPct } = decodeBonus(line[8]);
+    actions.unshift(`${line[5]} (id ${line[4]}) flags=${hex} bonus=${bonusPct}% targets=${line[46]}`);
     actions.length = Math.min(actions.length, 8);
     $('actions').textContent = actions.join('\n');
     report.lastActions = actions.slice();
