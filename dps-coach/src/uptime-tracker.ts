@@ -35,7 +35,8 @@ export class UptimeTracker {
   handle(event: LogEvent): void {
     switch (event.type) {
       case 'inCombat':
-        return this.onCombat(event.t, event.inGameCombat);
+        // Striking dummies keep the game's combat flag on indefinitely; ACT's encounter flag drops after idle time.
+        return this.onCombat(event.t, event.inActCombat && event.inGameCombat);
       case 'castStart':
         if (event.sourceId === this.meId && event.castSec > 0 && this.recastOf(event.actionId) !== undefined) {
           this.pendingCast = { t: event.t, actionId: event.actionId, castSec: event.castSec };

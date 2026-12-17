@@ -12,7 +12,7 @@ export type LogEvent =
   | { type: 'castStart'; t: number; sourceId: string; actionId: number; castSec: number }
   | { type: 'cancel'; t: number; sourceId: string; actionId: number; reason: string }
   | { type: 'death'; t: number; targetId: string; sourceId: string }
-  | { type: 'inCombat'; t: number; inGameCombat: boolean }
+  | { type: 'inCombat'; t: number; inActCombat: boolean; inGameCombat: boolean }
   | { type: 'playerStats'; t: number; jobId: number; stats: PlayerStats }
   | { type: 'contentFinder'; t: number; zoneId: number; inContentFinder: boolean; levelSync: number };
 
@@ -74,7 +74,7 @@ export function parseLogLine(line: string[]): LogEvent | null {
     case '25':
       return { type: 'death', t, targetId: line[2] ?? '', sourceId: line[4] ?? '' };
     case '260':
-      return { type: 'inCombat', t, inGameCombat: line[3] === '1' };
+      return { type: 'inCombat', t, inActCombat: line[2] === '1', inGameCombat: line[3] === '1' };
     case '12':
       return { type: 'playerStats', t, jobId: num(line[2]), stats: parseStats(line) };
     case '265':
