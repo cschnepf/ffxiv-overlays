@@ -183,6 +183,45 @@ describe('GearTracker', () => {
     expect(reloaded.snapshot()!.slots).toEqual({});
   });
 
+  describe('after a reload', () => {
+    const reload = (saved = play([statsAt(1), say(5, 'later')]).save()) => {
+      const tracker = new GearTracker(saved);
+      tracker.setJob(MNK, 56);
+      return tracker;
+    };
+    const wearJamadhars = [say(50, `${LINK}Pair of titanium jamadhars ${HQ} equipped.`), statsAt(50.5, newWeaponStats)];
+    const later = say(60, 'later');
+
+    it('shows the remembered gear straight away', () => {
+      expect(reload().snapshot()).toMatchObject({ jobId: MNK, level: 56, stats: { main: 616 } });
+    });
+
+    it('reads the first hand swap, whose message comes before any stats', () => {
+      const snap = play([...wearJamadhars, later], 56, reload()).snapshot()!;
+      expect(snap.slots.weapon?.item.name).toBe('Titanium Jamadhars');
+      expect(snap.lastSwap).toMatchObject({ from: { item: { name: 'Dreadwyrm Claws' } }, inferred: true });
+    });
+
+    it('reads the first hand swap with nothing remembered', () => {
+      const snap = play([...wearJamadhars, later], 56, reload({})).snapshot()!;
+      expect(snap.slots.weapon?.item.name).toBe('Titanium Jamadhars');
+    });
+
+    it('keeps only the named piece when other gear changed while it was closed', () => {
+      const saved = play([statsAt(1), say(2, `${LINK}Orthodox ring of slaying equipped.`), say(9, 'later')]).save();
+      const snap = play([wearJamadhars[0]!, statsAt(50.5, { ...newWeaponStats, criticalHit: 540 }), later], 56, reload(saved)).snapshot()!;
+      expect(Object.keys(snap.slots)).toEqual(['weapon']);
+      expect(snap.lastSwap).toBeNull();
+    });
+
+    it('keeps everything when a known piece accounts for the whole change', () => {
+      const saved = play([statsAt(1), say(2, `${LINK}Orthodox ring of slaying equipped.`), say(2, `${LINK}Pair of dreadwyrm claws equipped.`), say(9, 'later')]).save();
+      const snap = play([...wearJamadhars, later], 56, reload(saved)).snapshot()!;
+      expect(Object.keys(snap.slots).sort()).toEqual(['ring1', 'weapon']);
+      expect(snap.lastSwap).toMatchObject({ from: { item: { name: 'Dreadwyrm Claws' } }, inferred: false });
+    });
+  });
+
   it('ignores a swap before any job is known', () => {
     expect(play([...swapWeapon(1), statsAt(2)]).snapshot()!.slots).toEqual({});
   });
