@@ -13,6 +13,7 @@ export interface StatRow {
 }
 
 export interface PieceRow {
+  id: number;
   slot: Slot;
   count: number;
   name: string;
@@ -20,6 +21,7 @@ export interface PieceRow {
   isNew: boolean;
   worn: boolean | null;
   gain: string;
+  ignored: boolean;
 }
 
 export interface GearView {
@@ -28,7 +30,12 @@ export interface GearView {
   note: string;
   stats: StatRow[];
   pieces: PieceRow[];
-  hidden: string;
+  ignored: string;
+}
+
+export interface Ignored {
+  ids: Set<number>;
+  show: boolean;
 }
 
 interface RatedRow extends Omit<PieceRow, 'source'> {
@@ -45,26 +52,26 @@ const statNames = (job: Job): [keyof GearStats, string][] => [
   ['speed', isMagic(job) ? 'Spell speed' : 'Skill speed'], ...(job.tank ? [['tenacity', 'Tenacity'] as [keyof GearStats, string]] : []),
 ];
 
-const message = (detail: string): GearView => ({ value: '—', detail, note: '', stats: [], pieces: [], hidden: '' });
+const message = (detail: string): GearView => ({ value: '—', detail, note: '', stats: [], pieces: [], ignored: '' });
 
 type JobLevel = Pick<GearSnapshot, 'jobId' | 'level'>;
 
 const gainOver = (from: GearStats, to: GearStats, { jobId, level }: JobLevel) =>
   (damageMultiplier(to, level, jobId) / damageMultiplier(from, level, jobId) - 1) * 100;
-const signed = (pct: number) => `+${pct.toFixed(1)}%`;
+const signed = (pct: number) => `${pct < 0 ? '' : '+'}${pct.toFixed(1)}%`;
 
 function pieceGain(from: Piece, to: Piece, stats: GearStats, at: JobLevel): number {
   return gainOver(stats, addStats(stats, statsOf(to), statsOf(from)), at);
 }
 
-function pieceRow(best: Piece, index: number, snapshot: GearSnapshot, stats: GearStats): RatedRow {
+function pieceRow(best: Piece, index: number, snapshot: GearSnapshot, stats: GearStats, ids: Set<number>): RatedRow {
   const { slots, level, jobId } = snapshot;
   const { slot } = best.item;
   const isNew = best.item.level === level && level > firstLevel(jobId);
-  const row = { slot, count: 1, name: labelOf(best), item: best.item, isNew };
+  const row = { id: best.item.id, ignored: ids.has(best.item.id), slot, count: 1, name: labelOf(best), item: best.item, isNew };
   const isBest = (piece?: Piece) => piece?.item === best.item && piece.hq === best.hq;
   if (slot === 'ring' ? isBest(slots.ring1) || isBest(slots.ring2) : isBest(slots[slot])) {
-    return { ...row, worn: true, gain: '', gainPct: null };
+    return { ...row, ignored: false, worn: true, gain: '', gainPct: null };
   }
 
   const current = slot === 'ring' ? undefined : slots[slot];
@@ -77,15 +84,13 @@ function pieceRow(best: Piece, index: number, snapshot: GearSnapshot, stats: Gea
   return { ...row, worn: null, gain: `~${signed(gainPct)}`, gainPct };
 }
 
-// An unseen weapon could be far behind the estimate, so its upgrade is never small.
-const isSmall = ({ slot, worn, gainPct }: RatedRow) =>
-  gainPct !== null && gainPct < WORTH_IT_PCT && !(slot === 'weapon' && worn === null);
-
-function hiddenText(small: RatedRow[]): string {
-  if (small.length === 0) return '';
-  const together = small.reduce((sum, row) => sum + Math.max(0, row.gainPct!), 0);
-  const estimated = small.some((row) => row.worn === null);
-  return `${small.length} under ${WORTH_IT_PCT}% hidden (${estimated ? '~' : ''}${signed(together)} total)`;
+function ignoredText(rows: RatedRow[], show: boolean): string {
+  if (rows.length === 0) return '';
+  if (show) return 'Hide ignored';
+  const known = rows.filter((row) => row.gainPct !== null);
+  const total = known.reduce((sum, row) => sum + row.gainPct! * row.count, 0);
+  const estimated = known.length < rows.length || known.some((row) => row.worn === null);
+  return `Show ${rows.length} ignored${known.length ? ` (${estimated ? '~' : ''}${signed(total)})` : ''}`;
 }
 
 function meldText(best: BestSet, at: JobLevel): string {
@@ -95,7 +100,7 @@ function meldText(best: BestSet, at: JobLevel): string {
 }
 
 function byWorth(a: RatedRow, b: RatedRow): number {
-  return Number(a.worn === true) - Number(b.worn === true) || (b.gainPct ?? 0) - (a.gainPct ?? 0);
+  return Number(a.ignored) - Number(b.ignored) || Number(a.worn === true) - Number(b.worn === true) || (b.gainPct ?? 0) - (a.gainPct ?? 0);
 }
 
 function mergeSame(rows: RatedRow[]): RatedRow[] {
@@ -125,7 +130,7 @@ export function loadingView(jobId: number, status: Exclude<Status<unknown>, { st
   return message(now - status.since < SLOW_MS ? `loading ${gear}…` : `still loading ${gear}: xivapi is slow`);
 }
 
-export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) => string, outdatedFrom?: number): GearView {
+export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) => string, ignored: Ignored, outdatedFrom?: number): GearView {
   if (!snapshot) return message('swap a piece of gear or your job to start');
   const { jobId, level, slots } = snapshot;
   const job = jobOf(jobId);
@@ -136,14 +141,15 @@ export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) =
   const best = bestSet(level, jobId);
   const weaponDamage = slots.weapon ? statsOf(slots.weapon).weaponDamage : best.stats.weaponDamage;
   const stats = { ...snapshot.stats, weaponDamage };
-  const rated = best.pieces.map((piece, i) => pieceRow(piece, i, snapshot, stats));
+  const rated = best.pieces.map((piece, i) => pieceRow(piece, i, snapshot, stats, ignored.ids));
+  const rows = mergeSame(rated.sort(byWorth));
   return {
     value: `${Math.round((damageMultiplier(stats, level, jobId) / damageMultiplier(best.stats, level, jobId)) * 100)}%`,
     detail: `of level ${level} BiS${meldText(best, snapshot)}`,
     note: noteText(snapshot, outdatedFrom),
     stats: statNames(job).map(([key, name]) => ({ name, yours: stats[key], best: best.stats[key] })),
-    pieces: mergeSame(rated.filter((row) => !isSmall(row)).sort(byWorth))
+    pieces: rows.filter((row) => ignored.show || !row.ignored)
       .map(({ item, gainPct, ...row }) => ({ ...row, source: row.worn ? '' : sourceOf(item) })),
-    hidden: hiddenText(rated.filter(isSmall)),
+    ignored: ignoredText(rows.filter((row) => row.ignored), ignored.show),
   };
 }
