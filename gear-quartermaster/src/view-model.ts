@@ -1,6 +1,7 @@
 import { bestSet } from './best';
 import { damageMultiplier, supportsLevel } from './formulas';
 import { labelOf, type Piece, type Slot, statsOf } from './items';
+import { sourceText } from './sources';
 import { addStats, type GearStats } from './stats';
 import type { GearSnapshot } from './tracker';
 
@@ -13,6 +14,8 @@ export interface StatRow {
 export interface PieceRow {
   slot: Slot;
   name: string;
+  source: string;
+  isNew: boolean;
   worn: boolean | null;
   gain: string;
 }
@@ -34,19 +37,23 @@ const STAT_NAMES = [
 
 const message = (detail: string): GearView => ({ value: '—', detail, note: '', stats: [], pieces: [] });
 
-function pieceRow(best: Piece, { slots, level }: GearSnapshot, stats: GearStats): PieceRow {
-  const { slot } = best.item;
-  const row = { slot, name: labelOf(best), gain: '' };
-  if (slot === 'ring') {
-    const matches = [slots.ring1, slots.ring2].some((ring) => ring?.item === best.item);
-    return { ...row, worn: matches || null };
-  }
-  const current = slots[slot];
-  if (!current) return { ...row, worn: null };
-  if (current.item === best.item && current.hq === best.hq) return { ...row, worn: true };
-  const upgraded = addStats(stats, statsOf(best), statsOf(current));
+function gainText(from: Piece, to: Piece, stats: GearStats, level: number): string {
+  const upgraded = addStats(stats, statsOf(to), statsOf(from));
   const pct = (damageMultiplier(upgraded, level) / damageMultiplier(stats, level) - 1) * 100;
-  return { ...row, worn: false, gain: pct >= WORTH_SHOWING_PCT ? `+${pct.toFixed(1)}%` : '' };
+  return pct >= WORTH_SHOWING_PCT ? `+${pct.toFixed(1)}%` : '';
+}
+
+function pieceRow(best: Piece, index: number, { slots, level }: GearSnapshot, stats: GearStats): PieceRow {
+  const { slot } = best.item;
+  const isNew = best.item.level === level && supportsLevel(level - 1);
+  const row = { slot, name: labelOf(best), source: sourceText(best.item), isNew };
+  const isBest = (piece?: Piece) => piece?.item === best.item && piece.hq === best.hq;
+  if (slot === 'ring' ? isBest(slots.ring1) || isBest(slots.ring2) : isBest(slots[slot])) return { ...row, worn: true, gain: '' };
+
+  const current = slot === 'ring' ? undefined : slots[slot];
+  if (current) return { ...row, worn: false, gain: gainText(current, best, stats, level) };
+  const estimate = isNew && gainText(bestSet(level - 1).pieces[index]!, best, stats, level);
+  return { ...row, worn: null, gain: estimate ? `~${estimate}` : '' };
 }
 
 function noteText({ synced, level, slots }: GearSnapshot): string {
@@ -69,6 +76,6 @@ export function gearView(snapshot: GearSnapshot | null): GearView {
     detail: `of the best level ${level} gear · ${pctOf(best.meldedStats)}% with melds`,
     note: noteText(snapshot),
     stats: STAT_NAMES.map(([key, name]) => ({ name, yours: stats[key], best: best.stats[key] })),
-    pieces: best.pieces.map((piece) => pieceRow(piece, snapshot, stats)),
+    pieces: best.pieces.map((piece, i) => pieceRow(piece, i, snapshot, stats)).sort((a, b) => Number(b.isNew) - Number(a.isNew)),
   };
 }

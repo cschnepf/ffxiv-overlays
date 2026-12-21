@@ -38,8 +38,8 @@ function render() {
   $('detail').textContent = view.detail;
   $('note').textContent = view.note;
   $('stats').replaceChildren(...view.stats.map(({ name, yours, best }) => row('', name, String(yours), String(best))));
-  $('pieces').replaceChildren(...view.pieces.map(({ slot, name, worn, gain }) =>
-    row(worn ? 'worn' : worn === false ? 'missing' : '', slot, name, worn ? '✓' : gain)));
+  $('pieces').replaceChildren(...view.pieces.map(({ slot, name, source, isNew, worn, gain }) =>
+    row(worn ? 'worn' : isNew ? 'new' : '', isNew ? `NEW ${slot}` : slot, name, worn ? '' : source, worn ? '✓' : gain)));
 }
 
 let playerId: number | null = null;
