@@ -1,6 +1,6 @@
 import type { LogEvent, PlayerStats } from '@ffxiv/core';
 import { describe, expect, it } from 'vitest';
-import { GearTracker } from '../src/tracker';
+import { GearTracker, type SavedGear } from '../src/tracker';
 
 const LINK = '\uE0BB';
 const HQ = '\uE03C';
@@ -37,7 +37,7 @@ describe('GearTracker', () => {
 
   it('reports the current job, level and stats', () => {
     expect(play([statsAt(1)]).snapshot()).toMatchObject({
-      jobId: MNK, level: 56, stats: { main: 616, directHit: 587, criticalHit: 502, determination: 357, skillSpeed: 482 }, slots: {}, lastSwap: null,
+      jobId: MNK, level: 56, stats: { main: 616, directHit: 587, criticalHit: 502, determination: 357, speed: 482, tenacity: 349, piety: 0 }, slots: {}, lastSwap: null,
     });
   });
 
@@ -169,6 +169,18 @@ describe('GearTracker', () => {
 
   it('treats a pugilist as a monk', () => {
     expect(play([statsAt(1, {}, 2)]).snapshot()!.jobId).toBe(MNK);
+  });
+
+  it.each([[25, { intelligence: 900, spellSpeed: 700 }], [24, { mind: 900, spellSpeed: 700 }], [31, { dexterity: 900, skillSpeed: 700 }]])(
+    'reads the main stat and speed job %i uses', (jobId, over) => {
+      expect(play([statsAt(1, over, jobId)]).snapshot()!.stats).toMatchObject({ main: 900, speed: 700 });
+    });
+
+  it('ignores stats saved before every job was covered', () => {
+    const old = { 20: { level: 56, stats: { main: 616, skillSpeed: 482 }, slots: {} } } as unknown as SavedGear;
+    const tracker = new GearTracker(old);
+    tracker.setJob(MNK, 56);
+    expect(tracker.snapshot()).toBeNull();
   });
 
   it('remembers gear across reloads', () => {

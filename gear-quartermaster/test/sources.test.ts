@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { bestSet } from '../src/best';
+import { bestSet, firstLevel } from '../src/best';
+import { MAX_LEVEL } from '../src/formulas';
+import { JOB_IDS, jobOf } from '../src/jobs';
 import { sourceText } from '../src/sources';
 import { piece } from './gear';
 
@@ -13,9 +15,11 @@ describe('sourceText', () => {
     expect(sourceText(piece(name).item)).toBe(expected);
   });
 
-  it('knows a source for every best piece from level 50 to 100', () => {
-    for (let level = 50; level <= 100; level++) {
-      for (const { item } of bestSet(level).pieces) expect(sourceText(item), `${level} ${item.name}`).not.toBe('');
+  it.each(JOB_IDS.map((id) => [jobOf(id)!.name, id] as const))('knows a source for every best %s piece', (_, jobId) => {
+    const unknown = new Set<string>();
+    for (let level = firstLevel(jobId); level <= MAX_LEVEL; level++) {
+      for (const { item } of bestSet(level, jobId).pieces) if (!sourceText(item)) unknown.add(`${level} ${item.name}`);
     }
+    expect([...unknown]).toEqual([]);
   });
 });
