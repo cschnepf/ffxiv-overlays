@@ -20,6 +20,8 @@ To ignore the first few seconds of each pull, add `?grace=3` (any number of seco
 
 ## Gear Quartermaster
 
+![Gear Quartermaster for a level 56 Monk: the upgrades list on the left, stats next to the best set's stats on the right](docs/gear-quartermaster.png)
+
 Compares the gear you're wearing with the best available at your level:
 
 - Your damage as a percentage of best in slot, and how much melds could add
