@@ -45,6 +45,14 @@ describe('gearView', () => {
     expect(gearView(snapshot()).detail).toMatch(/^of level 56 BiS · \d+% with melds$/);
   });
 
+  it('puts your stats next to the best set', () => {
+    const { stats } = gearView(snapshot());
+    const best = bestSet(56).stats;
+    expect(stats.map((row) => row.name)).toEqual(['Strength', 'Direct hit', 'Critical hit', 'Determination', 'Skill speed']);
+    expect(stats[0]).toEqual({ name: 'Strength', yours: 616, best: best.main });
+    expect(stats[4]).toEqual({ name: 'Skill speed', yours: 534, best: best.skillSpeed });
+  });
+
   const rowFor = (slot: string, over: Partial<GearSnapshot> = {}) => gearView(snapshot(over)).pieces.find((row) => row.slot === slot)!;
 
   it('lists the whole best set without any piece having been seen', () => {
