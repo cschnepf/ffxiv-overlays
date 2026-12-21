@@ -1,25 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { bestSet, firstLevel } from '../src/best';
-import { MAX_LEVEL } from '../src/formulas';
-import { JOB_IDS, jobOf } from '../src/jobs';
-import { sourceText } from '../src/sources';
+import { parseSource, type Source, sourceText } from '../src/sources';
 import { piece } from './gear';
 
-describe('sourceText', () => {
-  it.each([
-    ['pair of dragonskin breeches of striking', 'craft LTW / market'],
-    ['orthodox tunic of striking', 'The Aery (55)'],
-    ['pair of burning fists', 'NPC shop'],
-    ["augmented Shire pankratiast's headband", "exchange Allagan Tomestone of Poetics / Shire Pankratiast's Headband"],
-  ])('says where to get %s', (name, expected) => {
-    expect(sourceText(piece(name).item)).toBe(expected);
+const { item } = piece('pair of titanium jamadhars');
+const bound = { ...item, tradable: undefined };
+const partial = (type: string, id: number, n: string, min_lvl?: number) => ({ type, id: String(id), obj: { n, min_lvl } });
+const ready = (value: Source) => ({ state: 'ready', value }) as const;
+
+describe('parseSource', () => {
+  it('reads crafters, duties, currencies and shops from Garland Tools', () => {
+    expect(parseSource({
+      item: { craft: [{ job: 12 }, { job: 12 }], instances: [37, 99], tradeShops: [{ listings: [{ currency: [{ id: 28 }] }] }], vendors: [1] },
+      partials: [partial('instance', 37, 'The Aery', 55), partial('item', 28, 'Allagan Tomestone of Poetics')],
+    })).toEqual({ crafters: ['LTW'], duties: [{ name: 'The Aery', level: 55 }], currencies: ['Allagan Tomestone of Poetics'], vendor: true });
   });
 
-  it.each(JOB_IDS.map((id) => [jobOf(id)!.name, id] as const))('knows a source for every best %s piece', (_, jobId) => {
-    const unknown = new Set<string>();
-    for (let level = firstLevel(jobId); level <= MAX_LEVEL; level++) {
-      for (const { item } of bestSet(level, jobId).pieces) if (!sourceText(item)) unknown.add(`${level} ${item.name}`);
-    }
-    expect([...unknown]).toEqual([]);
+  it('accepts an item with no source', () => {
+    expect(parseSource({ item: {} })).toEqual({});
+  });
+});
+
+describe('sourceText', () => {
+  it.each<[Source, string]>([
+    [{ duties: [{ name: 'The Aery', level: 55 }] }, 'The Aery (55)'],
+    [{ currencies: ['A', 'B', 'C'] }, 'exchange A / B'],
+    [{ vendor: true }, 'NPC shop'],
+    [{}, 'source unknown'],
+  ])('describes %j', (source, expected) => {
+    expect(sourceText(bound, ready(source))).toBe(expected);
+  });
+
+  it('adds the market board for gear that can be sold', () => {
+    expect(sourceText(item, ready({ crafters: ['BSM'] }))).toBe('craft BSM / market');
+  });
+
+  it('says when it is still looking or could not look', () => {
+    expect(sourceText(bound, { state: 'loading', since: 0 })).toBe('finding where to get it…');
+    expect(sourceText(bound, { state: 'failed', retryAt: 0 })).toBe("couldn't look up where to get it");
+    expect(sourceText(item, { state: 'failed', retryAt: 0 })).toBe('market');
   });
 });

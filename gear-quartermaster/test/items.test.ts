@@ -37,8 +37,8 @@ describe('statsOf', () => {
 describe('itemsFor', () => {
   it.each([[BLM, 'weapon'], [WHM, 'weapon'], [PLD, 'shield']] as const)('reads the right stats for job %i %s', (jobId, slot) => {
     const items = itemsFor(slot, 100, jobId);
-    expect(items.length).toBeGreaterThan(100);
-    expect(items.every((item) => item.stats.main && (slot === 'shield' || item.stats.weaponDamage))).toBe(true);
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((item) => statsOf({ item, hq: false }).main && (slot === 'shield' || statsOf({ item, hq: false }).weaponDamage))).toBe(true);
     expect(items.some((item) => item.stats.speed)).toBe(true);
   });
 

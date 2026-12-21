@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { bestSet } from '../src/best';
 import type { GearSnapshot } from '../src/tracker';
-import { gearView } from '../src/view-model';
+import { gearView as viewWith, loadingView } from '../src/view-model';
 import { MAX_LEVEL } from '../src/formulas';
 import { JOBS, jamadhars } from './gear';
 
 const { MNK, WAR, BLM, RPR } = JOBS;
+
+const sourceOf = () => 'The Aery (55)';
+const gearView = (snap: GearSnapshot | null, outdatedFrom?: number) => viewWith(snap, sourceOf, outdatedFrom);
 
 const snapshot = (over: Partial<GearSnapshot> = {}): GearSnapshot => ({
   jobId: 20, level: 56, synced: false, slots: {}, lastSwap: null,
@@ -59,6 +62,17 @@ describe('gearView', () => {
   it('says the weapon is assumed until it has been seen', () => {
     expect(gearView(snapshot()).note).toBe('weapon not seen yet: assuming the best');
     expect(gearView(snapshot({ slots: { weapon: jamadhars } })).note).toBe('');
+  });
+
+  it('says how old the gear list is when it could not be refreshed', () => {
+    const saved = new Date(2026, 11, 19).getTime();
+    expect(gearView(snapshot(), saved).note).toBe("can't reach xivapi: using gear list from Dec 19");
+  });
+
+  it('looks up sources only for the pieces it shows and you lack', () => {
+    const lookUp = vi.fn(() => 'somewhere');
+    const view = viewWith(snapshot({ slots: { head: bestSet(56, MNK).pieces[1]! } }), lookUp);
+    expect(lookUp).toHaveBeenCalledTimes(view.pieces.filter((row) => !row.worn).length);
   });
 
   it('mentions sync', () => {
@@ -131,5 +145,19 @@ describe('gearView', () => {
 
   it('shows what the best piece adds over the one you are known to wear', () => {
     expect(rowFor('weapon', { slots: { weapon: jamadhars } })).toMatchObject({ worn: false, gain: expect.stringMatching(/^\+\d+\.\d%$/) });
+  });
+});
+
+describe('loadingView', () => {
+  const detail = (status: Parameters<typeof loadingView>[1]) => loadingView(MNK, status, 100_000).detail;
+
+  it('says what it is loading, and when that is slow', () => {
+    expect(detail({ state: 'loading', since: 99_000 })).toBe('loading MNK gear…');
+    expect(detail({ state: 'loading', since: 94_000 })).toBe('still loading MNK gear: xivapi is slow');
+  });
+
+  it('counts down to the next try when the site is down', () => {
+    expect(detail({ state: 'failed', retryAt: 119_500 })).toBe("can't reach xivapi for MNK gear: retrying in 20s");
+    expect(detail({ state: 'failed', retryAt: 99_000 })).toBe("can't reach xivapi for MNK gear: retrying in 0s");
   });
 });

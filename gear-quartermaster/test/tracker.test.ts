@@ -1,10 +1,11 @@
 import type { LogEvent, PlayerStats } from '@ffxiv/core';
 import { describe, expect, it } from 'vitest';
+import { JOBS } from './gear';
 import { GearTracker, type SavedGear } from '../src/tracker';
 
 const LINK = '\uE0BB';
 const HQ = '\uE03C';
-const MNK = 20;
+const { MNK } = JOBS;
 
 const stats = (over: Partial<PlayerStats> = {}): PlayerStats => ({
   strength: 616, dexterity: 0, vitality: 623, intelligence: 0, mind: 0, piety: 0, attackPower: 616, directHit: 587, criticalHit: 502,
@@ -185,6 +186,7 @@ describe('GearTracker', () => {
 
   it('remembers gear across reloads', () => {
     const saved = JSON.parse(JSON.stringify(play([statsAt(1), ...swapWeapon(10), statsAt(10.5, newWeaponStats)]).save()));
+    expect(new GearTracker(saved).save()).toEqual(saved);
     const reloaded = play([statsAt(50, newWeaponStats)], 56, new GearTracker(saved));
     expect(reloaded.snapshot()!.slots.weapon).toMatchObject({ item: { name: 'Titanium Jamadhars' }, hq: true });
   });
