@@ -41,12 +41,8 @@ describe('gearView', () => {
     expect(gearView(snapshot({ synced: true, slots: { weapon: jamadhars } })).note).toBe('synced: showing your level 56 gear');
   });
 
-  it('puts your stats next to the best set', () => {
-    const { stats } = gearView(snapshot());
-    const best = bestSet(56).stats;
-    expect(stats.map((row) => row.name)).toEqual(['STR', 'DH', 'CRIT', 'DET', 'SKS']);
-    expect(stats[0]).toEqual({ name: 'STR', yours: 616, best: best.main });
-    expect(stats[4]).toEqual({ name: 'SKS', yours: 534, best: best.skillSpeed });
+  it('names the level it compares with', () => {
+    expect(gearView(snapshot()).detail).toMatch(/^of level 56 BiS · \d+% with melds$/);
   });
 
   const rowFor = (slot: string, over: Partial<GearSnapshot> = {}) => gearView(snapshot(over)).pieces.find((row) => row.slot === slot)!;
