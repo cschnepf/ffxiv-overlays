@@ -28,7 +28,7 @@ describe('gearView', () => {
 
   it('scores lower against melded gear', () => {
     const view = gearView(snapshot({ slots: { weapon: jamadhars } }));
-    const melded = Number(/(\d+)% with melds/.exec(view.detail)![1]);
+    const melded = Number(/(\d+)% of melded BiS/.exec(view.detail)![1]);
     expect(melded).toBeLessThan(parseInt(view.value));
   });
 
@@ -42,7 +42,7 @@ describe('gearView', () => {
   });
 
   it('names the level it compares with', () => {
-    expect(gearView(snapshot()).detail).toMatch(/^of level 56 BiS · \d+% with melds$/);
+    expect(gearView(snapshot()).detail).toMatch(/^of level 56 BiS · \d+% of melded BiS$/);
   });
 
   it('puts your stats next to the best set', () => {
