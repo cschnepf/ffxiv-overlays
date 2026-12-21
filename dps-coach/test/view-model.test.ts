@@ -16,8 +16,17 @@ describe('uptimeView', () => {
     expect(uptimeView({ ...snapshot, cancels: 0 }).detail).toBe('1:15 active · 30 GCDs');
   });
 
+  it('says one cancel in the singular', () => {
+    expect(uptimeView({ ...snapshot, cancels: 1 }).detail).toBe('1:15 active · 30 GCDs · 1 cancel');
+  });
+
+  it('fills the bar to the uptime, never past the end', () => {
+    expect(uptimeView(snapshot).fill).toBeCloseTo(91.24);
+    expect(uptimeView({ ...snapshot, pct: 104 }).fill).toBe(100);
+  });
+
   it('waits for a pull when there is no reading', () => {
-    expect(uptimeView(null)).toEqual({ value: '—', heat: 'idle', detail: 'waiting for a pull' });
+    expect(uptimeView(null)).toEqual({ value: '—', heat: 'idle', detail: 'waiting for a pull', fill: 0 });
     expect(uptimeView({ ...snapshot, pct: null, heat: null })).toMatchObject({ value: '—', heat: 'idle' });
   });
 });
