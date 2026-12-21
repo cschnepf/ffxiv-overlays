@@ -1,6 +1,6 @@
 import type { Item } from './items';
 import type { Status } from './loader';
-import { getJson } from './web';
+import { type GetJson, getJson } from './web';
 
 export interface Source {
   crafters?: string[];
@@ -10,7 +10,7 @@ export interface Source {
 }
 
 interface GarlandDoc {
-  item: { craft?: { job: number }[]; instances?: number[]; tradeShops?: { listings: { currency: { id: string | number }[] }[] }[]; vendors?: unknown[] };
+  item: { craft?: { job: number }[]; instances?: number[]; tradeShops?: { listings: { currency: { id: string | number }[] }[] }[]; vendors?: unknown[]; treasure?: number[] };
   partials?: { type: string; id: string | number; obj: { n: string; min_lvl?: number } }[];
 }
 
@@ -20,7 +20,7 @@ const MAX_CURRENCIES = 2;
 export function parseSource({ item, partials = [] }: GarlandDoc): Source {
   const find = (type: string, wanted: unknown) => partials.find((p) => p.type === type && String(p.id) === String(wanted))?.obj;
   const crafters = [...new Set((item.craft ?? []).flatMap(({ job }) => CRAFTERS[job] ?? []))];
-  const duties = (item.instances ?? []).flatMap((id) => {
+  const duties = [...new Set(item.instances)].flatMap((id) => {
     const duty = find('instance', id);
     return duty ? [{ name: duty.n, level: duty.min_lvl ?? 0 }] : [];
   });
@@ -32,8 +32,14 @@ export function parseSource({ item, partials = [] }: GarlandDoc): Source {
   };
 }
 
-export const fetchSource = async (itemId: string, signal: AbortSignal): Promise<Source> =>
-  parseSource(await getJson(`https://www.garlandtools.org/db/doc/item/en/3/${itemId}.json`, signal));
+export async function fetchSource(itemId: string, signal: AbortSignal, get: GetJson = getJson): Promise<Source> {
+  const read = (id: string | number): Promise<GarlandDoc> => get(`https://www.garlandtools.org/db/doc/item/en/3/${id}.json`, signal);
+  const doc = await read(itemId);
+  const source = parseSource(doc);
+  // Paladin's sword and shield drop together in a box, and only the box lists the dungeon.
+  const box = doc.item.treasure?.[0];
+  return box && Object.keys(source).length === 0 ? parseSource(await read(box)) : source;
+}
 
 export function sourceText(item: Item, status: Status<Source>): string {
   if (status.state === 'loading') return 'finding where to get it…';
