@@ -49,24 +49,39 @@ describe('gearView', () => {
     expect(stats[4]).toEqual({ name: 'Skill speed', yours: 534, best: best.skillSpeed });
   });
 
+  const rowFor = (slot: string, over: Partial<GearSnapshot> = {}) => gearView(snapshot(over)).pieces.find((row) => row.slot === slot)!;
+
   it('lists the whole best set without any piece having been seen', () => {
     const { pieces } = gearView(snapshot());
     expect(pieces).toHaveLength(11);
-    expect(pieces.map((row) => row.slot)).toEqual(['weapon', 'head', 'body', 'hands', 'legs', 'feet', 'ears', 'neck', 'wrists', 'ring', 'ring']);
-    expect(pieces.every((row) => row.worn === null)).toBe(true);
+    expect(pieces.every((row) => row.worn === null && row.source !== '')).toBe(true);
+  });
+
+  it('puts what just unlocked at your level first, with where to get it', () => {
+    const { pieces } = gearView(snapshot());
+    expect(pieces.map((row) => row.slot)).toEqual(['weapon', 'legs', 'feet', 'ears', 'neck', 'ring', 'ring', 'head', 'body', 'hands', 'wrists']);
+    expect(pieces.map((row) => row.isNew)).toEqual([...Array(7).fill(true), ...Array(4).fill(false)]);
+    expect(rowFor('legs')).toMatchObject({ name: 'Dragonskin Breeches of Striking HQ', source: 'craft (LTW) or market board' });
+    expect(rowFor('body')).toMatchObject({ name: 'Orthodox Tunic of Striking', source: 'The Aery (55)', gain: '' });
+  });
+
+  it('estimates what a new piece adds over the best of the level before', () => {
+    expect(rowFor('legs').gain).toMatch(/^~\+\d+\.\d%$/);
+  });
+
+  it('has no level before the lowest one covered', () => {
+    expect(gearView(snapshot({ level: 50 })).pieces.every((row) => row.gain === '')).toBe(true);
   });
 
   it('ticks a best piece you are known to wear', () => {
     const best = bestSet(56).pieces;
-    const { pieces } = gearView(snapshot({ slots: { head: best[1]!, ring2: best[9]! } }));
-    expect(pieces[1]).toMatchObject({ worn: true, gain: '' });
-    expect(pieces[9]!.worn).toBe(true);
-    expect(pieces[2]!.worn).toBeNull();
+    const slots = { head: best[1]!, ring2: best[9]! };
+    expect(rowFor('head', { slots })).toMatchObject({ worn: true, gain: '' });
+    expect(rowFor('ring', { slots }).worn).toBe(true);
+    expect(rowFor('body', { slots }).worn).toBeNull();
   });
 
   it('shows what the best piece adds over the one you are known to wear', () => {
-    const { pieces } = gearView(snapshot({ slots: { weapon: jamadhars } }));
-    expect(pieces[0]!.worn).toBe(false);
-    expect(pieces[0]!.gain).toMatch(/^\+\d+\.\d%$/);
+    expect(rowFor('weapon', { slots: { weapon: jamadhars } })).toMatchObject({ worn: false, gain: expect.stringMatching(/^\+\d+\.\d%$/) });
   });
 });
