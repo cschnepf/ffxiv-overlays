@@ -69,12 +69,15 @@ function pieceRow(best: Piece, index: number, { slots, level }: GearSnapshot, st
   return { ...row, worn: null, gain: `~${signed(gainPct)}`, gainPct };
 }
 
-const isSmall = ({ gainPct }: RatedRow) => gainPct !== null && gainPct < WORTH_IT_PCT;
+// An unseen weapon could be far behind the estimate, so its upgrade is never small.
+const isSmall = ({ slot, worn, gainPct }: RatedRow) =>
+  gainPct !== null && gainPct < WORTH_IT_PCT && !(slot === 'weapon' && worn === null);
 
 function hiddenText(small: RatedRow[]): string {
   if (small.length === 0) return '';
   const together = small.reduce((sum, row) => sum + Math.max(0, row.gainPct!), 0);
-  return `${small.length} upgrade${small.length > 1 ? 's' : ''} under ${WORTH_IT_PCT}% hidden (${signed(together)} together)`;
+  const estimated = small.some((row) => row.worn === null);
+  return `${small.length} upgrade${small.length > 1 ? 's' : ''} under ${WORTH_IT_PCT}% hidden (${estimated ? '~' : ''}${signed(together)} together)`;
 }
 
 function meldText(best: BestSet, level: number): string {
