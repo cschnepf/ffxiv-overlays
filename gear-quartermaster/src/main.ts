@@ -154,8 +154,12 @@ addOverlayListener('LogLine', (e) => {
   const event = parseLogLine(e.line);
   if (!event) return;
   const aboutGear = event.type === 'playerStats' || event.type === 'systemMessage' || event.type === 'contentFinder';
+  if (event.type === 'playerStats') line.play(jobIdOf(event.jobId));
   // Other lines only tell the time, so there is no need to keep them while waiting.
-  if (aboutGear || line.waitingFor === null) line.add(event.type === 'playerStats' ? jobIdOf(event.jobId) : null, () => tracker.handle(event));
+  if (aboutGear || line.waitingFor === null) {
+    const jobId = event.type === 'playerStats' ? jobIdOf(event.jobId) : null;
+    line.add(jobId, () => tracker.handle(event), event.type === 'contentFinder');
+  }
   if (event.type === 'playerStats') readMe();
   if (aboutGear) render();
 });

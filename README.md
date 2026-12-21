@@ -51,12 +51,12 @@ ACT reads the game's network traffic and writes it out as log lines. OverlayPlug
 2. **What's available.** The first time you play a job, it downloads that job's gear (item level 90 and up) from XIVAPI, which takes a few seconds. It looks up where to get the pieces it shows on Garland Tools.
 3. **What's best.** For each slot it picks the piece that gives the most damage with the rest of the set, and repeats until nothing changes. Damage comes from the community's stat formulas.
 
-Downloads are saved on your PC in the overlay's browser storage (IndexedDB), one list per job you play. Gear lists are refreshed after a day and sources after a week.
+Downloads are saved on your PC in the overlay's browser storage (IndexedDB), one list per job you play. When the overlay loads, gear lists older than a day and sources older than a week are downloaded again.
 
 | If XIVAPI is | You see |
 |---|---|
 | Slow | A loading message. Gear you change meanwhile is applied once the list arrives. |
-| Down, with a saved list | Your results, with a note saying how old the list is |
+| Down, with a saved list | Your results, with a note saying how old the list is. It tries again the next time the overlay loads. |
 | Down, with nothing saved | An error with a countdown. It retries by itself, waiting longer each time, up to 5 minutes. |
 
 If only Garland Tools is down, the comparison still works without the full source details.
