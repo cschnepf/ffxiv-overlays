@@ -48,7 +48,7 @@ ACT reads the game's network traffic and writes it out as log lines. OverlayPlug
 ### Gear Quartermaster
 
 1. **What you're wearing.** The game logs your total stats when you change gear or jobs, and names a piece when you equip it by hand. The overlay combines the two. Gear sets don't name their pieces, so it keeps what it knew only if the stats still add up.
-2. **What's available.** The first time you play a job, it downloads that job's gear (item level 90 and up) from XIVAPI, which takes a few seconds. It looks up where to get the pieces it shows on Garland Tools.
+2. **What's available.** The first time you play a job, it downloads that job's gear from XIVAPI, which takes a few seconds. That covers what you'd wear from character level 50 up, and it only suggests pieces your level can equip. It looks up where to get the pieces it shows on Garland Tools.
 3. **What's best.** For each slot it picks the piece that gives the most damage with the rest of the set, and repeats until nothing changes. Damage comes from the community's stat formulas.
 
 Downloads are saved on your PC in the overlay's browser storage (IndexedDB), one list per job you play. When the overlay loads, gear lists older than a day and sources older than a week are downloaded again.
