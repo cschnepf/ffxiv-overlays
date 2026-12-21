@@ -7,8 +7,13 @@ import { JOBS, jamadhars } from './gear';
 
 const { MNK, WAR, BLM, RPR } = JOBS;
 
+const NOTHING = { ids: new Set<number>(), show: false };
 const sourceOf = () => 'The Aery (55)';
-const gearView = (snap: GearSnapshot | null, outdatedFrom?: number) => viewWith(snap, sourceOf, outdatedFrom);
+const gearView = (snap: GearSnapshot | null, outdatedFrom?: number) => viewWith(snap, sourceOf, NOTHING, outdatedFrom);
+const ignoring = (snap: GearSnapshot, show: boolean, ...slots: string[]) => {
+  const ids = new Set(gearView(snap).pieces.filter((row) => slots.includes(row.slot)).map((row) => row.id));
+  return viewWith(snap, sourceOf, { ids, show });
+};
 
 const snapshot = (over: Partial<GearSnapshot> = {}): GearSnapshot => ({
   jobId: 20, level: 56, synced: false, slots: {}, lastSwap: null,
@@ -71,7 +76,7 @@ describe('gearView', () => {
 
   it('looks up sources only for the pieces it shows and you lack', () => {
     const lookUp = vi.fn(() => 'somewhere');
-    const view = viewWith(snapshot({ slots: { head: bestSet(56, MNK).pieces[1]! } }), lookUp);
+    const view = viewWith(snapshot({ slots: { head: bestSet(56, MNK).pieces[1]! } }), lookUp, NOTHING);
     expect(lookUp).toHaveBeenCalledTimes(view.pieces.filter((row) => !row.worn).length);
   });
 
@@ -102,27 +107,45 @@ describe('gearView', () => {
     expect(rowFor('ring', { slots: { ring1: best[9]! } }).count).toBe(2);
   });
 
-  it('hides upgrades under 1% and says what they add together', () => {
-    const { pieces, hidden } = gearView(snapshot({ slots: { weapon: jamadhars } }));
-    expect(pieces.map((row) => row.slot)).toEqual(['weapon', 'head', 'body', 'hands', 'wrists']);
-    expect(hidden).toMatch(/^6 under 1% hidden \(~\+\d\.\d% total\)$/);
+  it('lists every upgrade, however small', () => {
+    const { pieces, ignored } = gearView(snapshot({ slots: { weapon: jamadhars } }));
+    expect(pieces.reduce((count, row) => count + row.count, 0)).toBe(11);
+    expect(pieces.some((row) => row.gain !== '' && Math.abs(parseFloat(row.gain.replace('~', ''))) < 1)).toBe(true);
+    expect(ignored).toBe('');
   });
 
-  it('never hides a weapon upgrade before seeing your weapon', () => {
-    const { pieces, hidden } = gearView(snapshot());
-    expect(pieces[0]!.slot).toBe('weapon');
-    expect(hidden).toMatch(/^6 under 1% hidden \(~\+\d\.\d% total\)$/);
+  it('hides ignored upgrades and says what they add together', () => {
+    const { pieces, ignored } = ignoring(snapshot(), false, 'legs', 'feet');
+    expect(pieces.some((row) => row.slot === 'legs' || row.slot === 'feet')).toBe(false);
+    expect(ignored).toMatch(/^Show 2 ignored \(~\+\d\.\d%\)$/);
   });
 
-  it('says nothing is hidden when nothing is', () => {
-    expect(gearView(snapshot({ level: 50 })).hidden).toBe('');
+  it('gives no total for ignored pieces it cannot judge', () => {
+    expect(ignoring(snapshot({ level: 50 }), false, 'legs').ignored).toBe('Show 1 ignored');
+  });
+
+  it('can show ignored upgrades last', () => {
+    const { pieces, ignored } = ignoring(snapshot({ slots: { head: bestSet(56, MNK).pieces[1]! } }), true, 'weapon');
+    expect(pieces.at(-1)).toMatchObject({ slot: 'weapon', ignored: true });
+    expect(pieces.filter((row) => row.ignored)).toHaveLength(1);
+    expect(ignored).toBe('Hide ignored');
+  });
+
+  it('keeps the score the same when pieces are ignored', () => {
+    expect(ignoring(snapshot(), false, 'legs', 'feet').value).toBe(gearView(snapshot()).value);
+  });
+
+  it('ticks an ignored piece once you wear it', () => {
+    const head = bestSet(56, MNK).pieces[1]!;
+    const view = viewWith(snapshot({ slots: { head } }), sourceOf, { ids: new Set([head.item.id]), show: false });
+    expect(view.pieces.find((row) => row.slot === 'head')).toMatchObject({ worn: true, ignored: false });
+    expect(view.ignored).toBe('');
   });
 
   it('puts the biggest upgrade first and pieces you wear last', () => {
     const { pieces } = gearView(snapshot({ level: 57, slots: { head: bestSet(57, MNK).pieces[1]! } }));
     const gains = pieces.map((row) => parseFloat(row.gain.replace('~', ''))).filter((gain) => !Number.isNaN(gain));
     expect(gains).toEqual([...gains].sort((a, b) => b - a));
-    expect(gains.every((gain) => gain >= 1)).toBe(true);
     expect(pieces.at(-1)).toMatchObject({ slot: 'head', worn: true });
   });
 
