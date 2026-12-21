@@ -84,7 +84,7 @@ export function gearView(snapshot: GearSnapshot | null): GearView {
   const pctOf = (target: GearStats) => Math.round((damageMultiplier(stats, level) / damageMultiplier(target, level)) * 100);
   return {
     value: `${pctOf(best.stats)}%`,
-    detail: `of level ${level} BiS · ${pctOf(best.meldedStats)}% with melds`,
+    detail: `of level ${level} BiS · ${pctOf(best.meldedStats)}% of melded BiS`,
     note: noteText(snapshot),
     stats: STAT_NAMES.map(([key, name]) => ({ name, yours: stats[key], best: best.stats[key] })),
     pieces: mergeSame(best.pieces.map((piece, i) => pieceRow(piece, i, snapshot, stats))).sort((a, b) => Number(b.isNew) - Number(a.isNew)),
