@@ -1,5 +1,6 @@
 import type { LogEvent, PlayerStats } from '@ffxiv/core';
 import { findItem, itemsFor, type Piece, type Slot, statsOf } from './items';
+import { isMagic, jobIdOf, jobOf } from './jobs';
 import { type GearStats, SUBSTATS } from './stats';
 
 export type WornSlot = Exclude<Slot, 'ring'> | 'ring1' | 'ring2';
@@ -29,7 +30,6 @@ interface JobGear {
 
 export type SavedGear = Record<string, { level: number | null; stats: CharacterStats | null; slots: Record<string, { name: string; hq: boolean }> }>;
 
-const JOB_OF_CLASS: Record<number, number> = { 2: 20 };
 // Item names in chat carry a link glyph in front and, for high quality, a second glyph behind.
 const ITEM_LINE = /^\uE0BB(.+?)\s*(\uE03C)?\s*(equipped|unequipped)\.$/;
 const WHOLE_SET_LINE = /^[^\uE0BB].* equipped(\.|, but )/;
@@ -39,9 +39,13 @@ const WEAKNESS_RATIO = 0.85;
 
 export const slotOf = (worn: WornSlot): Slot => (worn === 'ring1' || worn === 'ring2' ? 'ring' : worn);
 
-const toStats = (s: PlayerStats): CharacterStats => ({
-  main: s.strength, directHit: s.directHit, criticalHit: s.criticalHit, determination: s.determination, skillSpeed: s.skillSpeed,
-});
+function toStats(s: PlayerStats, jobId: number): CharacterStats {
+  const job = jobOf(jobId);
+  return {
+    main: s[job?.main ?? 'strength'], directHit: s.directHit, criticalHit: s.criticalHit, determination: s.determination,
+    speed: isMagic(job) ? s.spellSpeed : s.skillSpeed, tenacity: s.tenacity, piety: s.piety,
+  };
+}
 const sameGear = (a: CharacterStats, b: CharacterStats) => SUBSTATS.every((stat) => Math.abs(a[stat] - b[stat]) <= ROUNDING);
 
 // A party raises main stat and Weakness lowers it; the gear is the lowest value seen that is not a Weakness-sized drop.
@@ -51,8 +55,8 @@ function withoutBuffs(next: CharacterStats, previous: CharacterStats | null): Ch
   return { ...next, main: isGear ? next.main : previous.main };
 }
 
-const qualities = (slot: Slot, level: number): Piece[] =>
-  itemsFor(slot, level).flatMap((item) => (item.hq ? [{ item, hq: true }, { item, hq: false }] : [{ item, hq: false }]));
+const qualities = (slot: Slot, level: number, jobId: number): Piece[] =>
+  itemsFor(slot, level, jobId).flatMap((item) => (item.hq ? [{ item, hq: true }, { item, hq: false }] : [{ item, hq: false }]));
 
 const explains = (from: Piece, to: Piece, before: CharacterStats, after: CharacterStats) => {
   const [off, on] = [statsOf(from), statsOf(to)];
@@ -74,15 +78,10 @@ export class GearTracker {
   private changedAt = -Infinity;
   private wholeSetChanged = false;
 
+  private saved: SavedGear;
+
   constructor(saved: SavedGear = {}) {
-    for (const [jobId, { level, stats, slots }] of Object.entries(saved)) {
-      const known: Slots = {};
-      for (const [slot, { name, hq }] of Object.entries(slots)) {
-        const item = findItem(name);
-        if (item) known[slot as WornSlot] = { item, hq };
-      }
-      this.jobs.set(Number(jobId), { level, stats, slots: known });
-    }
+    this.saved = saved;
   }
 
   handle(event: LogEvent) {
@@ -93,13 +92,13 @@ export class GearTracker {
   }
 
   setJob(jobId: number, level: number) {
-    const id = JOB_OF_CLASS[jobId] ?? jobId;
+    const id = jobIdOf(jobId);
     if (id !== this.jobId) this.switchTo(id);
     this.setLevel(id, level);
   }
 
   setLevel(jobId: number, level: number) {
-    const id = JOB_OF_CLASS[jobId] ?? jobId;
+    const id = jobIdOf(jobId);
     if (id !== this.jobId) return;
     const job = this.job(id);
     this.belowLevel = job.level !== null && level < job.level;
@@ -117,16 +116,28 @@ export class GearTracker {
   }
 
   save(): SavedGear {
-    return Object.fromEntries([...this.jobs].map(([jobId, { level, stats, slots }]) => [
+    const seen = Object.fromEntries([...this.jobs].map(([jobId, { level, stats, slots }]) => [
       jobId,
       { level, stats, slots: Object.fromEntries(Object.entries(slots).map(([slot, { item, hq }]) => [slot, { name: item.logName, hq }])) },
     ]));
+    return { ...this.saved, ...seen };
   }
 
   private job(jobId: number): JobGear {
     let job = this.jobs.get(jobId);
-    if (!job) this.jobs.set(jobId, (job = { level: null, stats: null, slots: {} }));
+    if (!job) this.jobs.set(jobId, (job = this.restore(jobId)));
     return job;
+  }
+
+  // Waits until the job is played, because its gear list is only loaded then.
+  private restore(jobId: number): JobGear {
+    const { level, stats, slots } = this.saved[jobId] ?? { level: null, stats: null, slots: {} };
+    const known: Slots = {};
+    for (const [slot, { name, hq }] of Object.entries(slots)) {
+      const item = findItem(name, jobId);
+      if (item) known[slot as WornSlot] = { item, hq };
+    }
+    return { level, stats: stats && 'speed' in stats ? stats : null, slots: known };
   }
 
   private switchTo(jobId: number) {
@@ -139,10 +150,10 @@ export class GearTracker {
   }
 
   private onStats(t: number, jobId: number, stats: PlayerStats) {
-    const id = JOB_OF_CLASS[jobId] ?? jobId;
+    const id = jobIdOf(jobId);
     if (id !== this.jobId) this.switchTo(id);
     this.changedAt = t;
-    this.pending = this.inDuty ? null : toStats(stats);
+    this.pending = this.inDuty ? null : toStats(stats, id);
   }
 
   private onMessage(t: number, text: string) {
@@ -166,20 +177,20 @@ export class GearTracker {
     // Synced stats say nothing about the gear, so keep the question open until the duty ends.
     if (this.inDuty || this.belowLevel) return;
     if (job.stats && job.level !== null && this.settledStats && !sameGear(job.stats, this.settledStats)) {
-      this.explain(job.slots, job.level, this.settledStats, job.stats);
+      this.explain(this.jobId, job.slots, job.level, this.settledStats, job.stats);
     }
     this.settledStats = job.stats;
     this.wholeSetChanged = false;
     this.named = [];
   }
 
-  private explain(slots: Slots, level: number, before: CharacterStats, after: CharacterStats) {
+  private explain(jobId: number, slots: Slots, level: number, before: CharacterStats, after: CharacterStats) {
     const [swap] = this.named;
     if (!swap) {
-      if (this.wholeSetChanged) this.explainSetChange(slots, level, before, after);
+      if (this.wholeSetChanged) this.explainSetChange(jobId, slots, level, before, after);
       return;
     }
-    const candidates = swap.from ? [swap.from] : qualities(swap.to.item.slot, level);
+    const candidates = swap.from ? [swap.from] : qualities(swap.to.item.slot, level, jobId);
     const from = this.named.length === 1 ? onlyOne(candidates.filter((piece) => explains(piece, swap.to, before, after))) : null;
     if (from) this.lastSwap = { from, to: swap.to, inferred: !swap.from };
     else if (this.wholeSetChanged) {
@@ -188,16 +199,20 @@ export class GearTracker {
     }
   }
 
-  private explainSetChange(slots: Slots, level: number, before: CharacterStats, after: CharacterStats) {
+  private explainSetChange(jobId: number, slots: Slots, level: number, before: CharacterStats, after: CharacterStats) {
     const change = onlyOne((Object.entries(slots) as [WornSlot, Piece][]).flatMap(([worn, from]) =>
-      qualities(slotOf(worn), level).filter((to) => explains(from, to, before, after)).map((to) => ({ worn, from, to }))));
+      qualities(slotOf(worn), level, jobId).filter((to) => explains(from, to, before, after)).map((to) => ({ worn, from, to }))));
     this.lastSwap = change && { from: change.from, to: change.to, inferred: true };
     if (change) slots[change.worn] = change.to;
     else for (const worn of Object.keys(slots) as WornSlot[]) delete slots[worn];
   }
 
+  private find(name: string) {
+    return this.jobId === null ? undefined : findItem(name, this.jobId);
+  }
+
   private unequip(name: string, hq: boolean) {
-    const item = findItem(name);
+    const item = this.find(name);
     this.lastSwap = null;
     this.removed = item ? { item, hq } : null;
     if (this.jobId === null || !item) return;
@@ -208,7 +223,7 @@ export class GearTracker {
   }
 
   private equip(name: string, hq: boolean) {
-    const item = findItem(name);
+    const item = this.find(name);
     const removed = this.removed;
     this.removed = null;
     this.lastSwap = null;

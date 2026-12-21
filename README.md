@@ -24,7 +24,7 @@ Compares the gear you're wearing with the best available at your level:
 - Which upgrades are worth getting, biggest first, and where: craft, market board, dungeon or vendor. Upgrades under 1% are hidden and totaled.
 - Your stats next to the best set's stats
 
-**Monk only for now, level 50 and up.** The percentages are estimates from stat formulas, not simulated rotations.
+Works for every combat job except the limited ones (Blue Mage and Beastmaster), from level 50. Healers are scored on damage. The percentages are estimates from stat formulas, not simulated rotations.
 
 The game doesn't tell overlays exactly what you're wearing. The overlay reads your stats when you change gear or jobs, and learns individual pieces as you equip them. If it shows nothing yet, swap one piece of gear or your job.
 
@@ -39,7 +39,29 @@ The game doesn't tell overlays exactly what you're wearing. The overlay reads yo
 
 Square Enix's terms prohibit third-party tools, ACT and its overlays included. Use them at your own risk, and don't bring up parses in game.
 
-These overlays only read what ACT already provides. They don't touch the game client, and they don't upload your data. Settings and your last-read gear are saved in the overlay's own browser storage.
+These overlays only read what ACT already provides. They don't touch the game client, and they don't upload your character, stats or gear. Gear Quartermaster does download item data from XIVAPI and Garland Tools, so those sites see your IP address and which job's gear and which items it looked up. Settings and your last-read gear are saved in the overlay's own browser storage.
+
+## How it works
+
+ACT reads the game's network traffic and writes it out as log lines. OverlayPlugin runs a small Chromium browser inside ACT, opens each overlay as a web page, and passes it those lines. There is no server of ours: GitHub Pages serves the page, and everything else happens on your PC.
+
+### Gear Quartermaster
+
+1. **What you're wearing.** The game logs your total stats when you change gear or jobs, and names a piece when you equip it by hand. The overlay combines the two. Gear sets don't name their pieces, so it keeps what it knew only if the stats still add up.
+2. **What's available.** The first time you play a job, it downloads that job's gear (item level 90 and up) from XIVAPI, which takes a few seconds. It looks up where to get the pieces it shows on Garland Tools.
+3. **What's best.** For each slot it picks the piece that gives the most damage with the rest of the set, and repeats until nothing changes. Damage comes from the community's stat formulas.
+
+Downloads are saved on your PC in the overlay's browser storage (IndexedDB), one list per job you play. When the overlay loads, gear lists older than a day and sources older than a week are downloaded again.
+
+| If XIVAPI is | You see |
+|---|---|
+| Slow | A loading message. Gear you change meanwhile is applied once the list arrives. |
+| Down, with a saved list | Your results, with a note saying how old the list is. It tries again the next time the overlay loads. |
+| Down, with nothing saved | An error with a countdown. It retries by itself, waiting longer each time, up to 5 minutes. |
+
+If only Garland Tools is down, the comparison still works without the full source details.
+
+New gear appears once XIVAPI has it. A level cap increase also needs new numbers in `gear-quartermaster/src/formulas.ts` and a run of `node scripts/build-game-data.ts`; until then the overlay says it has no data for the new levels.
 
 ## Development
 
@@ -58,7 +80,7 @@ After a build, point OverlayPlugin at `dps-coach/index.html` or `gear-quartermas
 |---|---|
 | `dps-coach/`, `gear-quartermaster/` | One overlay each |
 | `packages/core/` | Log parsing used by the overlays |
-| `scripts/` | Rebuild the bundled game data |
+| `scripts/` | Rebuild the small game tables the overlays bundle: jobs, levels, materia, cooldowns and positionals |
 | `tools/probe/` | Debug page showing what OverlayPlugin sends |
 
 ## Credits
