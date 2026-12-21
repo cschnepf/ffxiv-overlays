@@ -63,6 +63,11 @@ describe('GearTracker', () => {
     expect([snap.slots.ring1?.item.name, snap.slots.ring2?.item.name]).toEqual(['Orthodox Ring of Slaying', 'Orthodox Ring of Fending']);
   });
 
+  it('frees the first ring slot when that ring comes off', () => {
+    const snap = play([statsAt(1), say(2, LINK + 'Orthodox ring of slaying equipped.'), say(3, LINK + 'Orthodox ring of slaying unequipped.')]).snapshot()!;
+    expect(snap.slots).toEqual({});
+  });
+
   it('replaces the first ring when both are known and none was named as removed', () => {
     const on = (t: number, name: string) => say(t, `${LINK}${name} equipped.`);
     const snap = play([statsAt(1), on(2, 'Orthodox ring of slaying'), on(3, "Woad skywarrior's ring"), on(4, 'Orthodox ring of fending')]).snapshot()!;
@@ -125,6 +130,12 @@ describe('GearTracker', () => {
     const saved = JSON.parse(JSON.stringify(play([statsAt(1), ...swapWeapon(10), statsAt(10.5, newWeaponStats)]).save()));
     const reloaded = play([statsAt(50, newWeaponStats)], 56, new GearTracker(saved));
     expect(reloaded.snapshot()!.slots.weapon).toMatchObject({ item: { name: 'Titanium Jamadhars' }, hq: true });
+  });
+
+  it('forgets remembered gear when the stats changed while it was closed', () => {
+    const saved = play([statsAt(1), ...swapWeapon(10), statsAt(10.5, newWeaponStats)]).save();
+    const reloaded = play([statsAt(50, { ...newWeaponStats, criticalHit: 540 }), say(60, 'later')], 56, new GearTracker(saved));
+    expect(reloaded.snapshot()!.slots).toEqual({});
   });
 
   it('ignores a swap before any job is known', () => {

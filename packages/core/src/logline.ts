@@ -14,9 +14,11 @@ export type LogEvent =
   | { type: 'death'; t: number; targetId: string; sourceId: string }
   | { type: 'inCombat'; t: number; inActCombat: boolean; inGameCombat: boolean }
   | { type: 'playerStats'; t: number; jobId: number; stats: PlayerStats }
+  | { type: 'systemMessage'; t: number; text: string }
   | { type: 'contentFinder'; t: number; zoneId: number; inContentFinder: boolean; levelSync: number };
 
 const DAMAGE_EFFECTS = new Set([0x03, 0x05, 0x06]);
+const SYSTEM_CHANNELS = new Set(['0039', '0839']);
 const EFFECT_SLOTS = 8;
 const FIRST_EFFECT_INDEX = 8;
 
@@ -60,6 +62,8 @@ export function parseLogLine(line: string[]): LogEvent | null {
   const [type, timestamp = ''] = line;
   const t = parseTime(timestamp);
   switch (type) {
+    case '00':
+      return SYSTEM_CHANNELS.has(line[2] ?? '') && !line[3] ? { type: 'systemMessage', t, text: line[4] ?? '' } : null;
     case '21':
     case '22':
       return {

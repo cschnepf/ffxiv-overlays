@@ -15,6 +15,12 @@ describe('supportsLevel', () => {
   });
 });
 
+describe('unsupported levels', () => {
+  it('are refused', () => {
+    expect(() => baseStats(49)).toThrow('level 49 is not supported');
+  });
+});
+
 describe('damageMultiplier', () => {
   it.each(['main', 'directHit', 'criticalHit', 'determination', 'skillSpeed', 'weaponDamage'] as const)('rises with %s', (stat) => {
     expect(damageMultiplier({ ...naked, [stat]: naked[stat] + 60 }, 56)).toBeGreaterThan(damageMultiplier(naked, 56));

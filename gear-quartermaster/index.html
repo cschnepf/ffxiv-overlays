@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gear Quartermaster</title>
+<style>
+  html, body { margin: 0; background: transparent; color: #eee; font: 13px/1.3 "Segoe UI", sans-serif; text-shadow: 0 0 3px #000, 0 0 2px #000; overflow: hidden; }
+  .card { display: inline-block; min-width: 220px; max-width: 340px; padding: 6px 10px; background: rgba(15, 18, 24, .55); border-radius: 6px; }
+  .label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+  .value { font-size: 32px; font-weight: 600; color: #ffd166; }
+  .detail { font-size: 12px; opacity: .85; }
+  .note { font-size: 11px; opacity: .7; }
+  #swap, #gaps { margin-top: 4px; font-size: 12px; }
+  #swap:empty, #gaps:empty, .note:empty { display: none; }
+  .worse { color: #ff9f5b; } .better { color: #8fe388; }
+</style>
+<script src="https://overlayplugin.github.io/OverlayPlugin/assets/shared/common.min.js"></script>
+</head>
+<body>
+<div class="card">
+  <div class="label">Gear</div>
+  <div id="value" class="value">—</div>
+  <div id="detail" class="detail"></div>
+  <div id="swap"></div>
+  <div id="gaps"></div>
+  <div id="note" class="note"></div>
+</div>
+<script src="dist/quartermaster.js"></script>
+</body>
+</html>

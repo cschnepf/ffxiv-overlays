@@ -101,7 +101,7 @@ describe('parseLogLine', () => {
   });
 
   it('ignores line types it does not use', () => {
-    expect(parseLogLine(split('00|2026-12-17T12:00:00.0000000-07:00|0039||chat|hash'))).toBeNull();
+    expect(parseLogLine(split('01|2026-12-17T12:00:00.0000000-07:00|0039||chat|hash'))).toBeNull();
   });
 });
 
