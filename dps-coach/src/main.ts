@@ -38,10 +38,21 @@ function logNow(): number {
   return lastLogT + (Date.now() / 1000 - lastLogWall);
 }
 
+const TUBE_BOTTOM = 60;
+const TUBE_HEIGHT = 50;
+const BULB_OVERLAP = 6;
+
+function setMercury(level: number) {
+  const height = level * TUBE_HEIGHT;
+  $('mercury').setAttribute('y', String(TUBE_BOTTOM - height));
+  $('mercury').setAttribute('height', String(height + BULB_OVERLAP));
+}
+
 function render() {
   const view = uptimeView(tracker?.snapshot(logNow()) ?? null);
   $('uptime').textContent = view.value;
-  $('uptime').className = `value ${view.heat}`;
+  $('card').className = `card ${view.heat}`;
+  setMercury(view.level);
   $('detail').textContent = view.detail;
   const lines = positionalsView(positionals?.snapshot() ?? []);
   $('positionals').replaceChildren(...lines.map(({ text, missed }) => {

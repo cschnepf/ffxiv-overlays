@@ -9,9 +9,11 @@ Two overlays for [ACT](https://advancedcombattracker.com/) with [OverlayPlugin](
 
 ## DPS Coach
 
+![DPS Coach at 72%, 91% and 97% uptime, with the thermometer going from cold blue to hot red](docs/dps-coach.png)
+
 Live feedback while you fight:
 
-- **GCD uptime** for the current pull: how much of the time your global cooldown was rolling. Blue is under 85%, yellow is 85–95%, red is above 95%.
+- **GCD uptime** for the current pull: how much of the time your global cooldown was rolling. The thermometer starts at 50%, with marks at 85% and 95%. Blue is under 85%, amber is 85–95%, red is above 95%.
 - **Positionals:** how many of your rear and flank attacks landed from the right side.
 
 To ignore the first few seconds of each pull, add `?grace=3` (any number of seconds) to the address.
