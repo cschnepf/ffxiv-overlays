@@ -5,32 +5,27 @@
 <title>Gear Quartermaster</title>
 <style>
   html, body { margin: 0; background: transparent; color: #eee; font: 13px/1.3 "Segoe UI", sans-serif; text-shadow: 0 0 3px #000, 0 0 2px #000; overflow: hidden; }
-  .card { position: absolute; width: max-content; padding: 6px 10px; background: rgba(15, 18, 24, .75); border-radius: 6px; transform-origin: 0 0; white-space: nowrap; }
-  .summary { display: flex; align-items: baseline; gap: 8px; }
-  .value { font-size: 26px; font-weight: 600; line-height: 1.1; color: #ffd166; }
-  .note { font-size: 11px; opacity: .7; }
-  #stats { display: flex; gap: 10px; font-size: 11px; }
-  #stats span:first-child { margin-right: 3px; opacity: .65; }
-  .title { margin-top: 5px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #ffd166; }
-  .pieces { display: grid; grid-template-columns: repeat(4, max-content); column-gap: 12px; font-size: 12px; }
-  .pieces div { display: contents; }
-  .pieces span:first-child, .pieces span:nth-child(3) { opacity: .7; }
-  .pieces span:last-child { text-align: right; }
+  .card { box-sizing: border-box; width: max-content; max-width: 100vw; padding: 6px 12px; background: rgba(15, 18, 24, .8); border-radius: 6px; }
+  .value { font-size: 36px; font-weight: 700; line-height: 1.1; color: #ffd166; }
+  #detail { font-size: 18px; }
+  .piece { margin-top: 6px; }
+  .name { font-size: 20px; font-weight: 600; line-height: 1.2; }
+  .source { font-size: 17px; line-height: 1.2; }
+  .new .name { color: #ffd166; }
   .worn { color: #8fe388; }
-  [data-layout="no-stats"] #stats, [data-layout="new-only"] #stats, [data-layout="new-only"] #new-title:not([hidden]) ~ #rest, [hidden], .note:empty { display: none; }
-  [data-layout="new-only"] #new-title:not([hidden]) ~ #rest-title::after { content: ': enlarge to see'; }
+  .note, .page { margin-top: 4px; font-size: 16px; }
+  .page { text-align: right; }
+  @media (max-height: 200px) { .value { font-size: 28px; } #detail { font-size: 16px; } .page { display: none; } }
+  .note:empty, .page:empty { display: none; }
 </style>
 <script src="https://overlayplugin.github.io/OverlayPlugin/assets/shared/common.min.js"></script>
 </head>
 <body>
 <div id="card" class="card">
-  <div class="summary"><span id="value" class="value">—</span><span id="detail"></span></div>
-  <div id="stats"></div>
-  <div id="new-title" class="title" hidden>New at your level</div>
-  <div id="new" class="pieces"></div>
-  <div id="rest-title" class="title" hidden>Still best from earlier levels</div>
-  <div id="rest" class="pieces"></div>
+  <span id="value" class="value">—</span> <span id="detail"></span>
   <div id="note" class="note"></div>
+  <div id="pieces"></div>
+  <div id="page" class="page"></div>
 </div>
 <script src="dist/quartermaster.js"></script>
 </body>

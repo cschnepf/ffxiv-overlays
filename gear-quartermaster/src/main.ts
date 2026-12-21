@@ -1,5 +1,5 @@
 import { parseLogLine } from '@ffxiv/core';
-import { fitScale } from './fit';
+import { nextPageStart } from './paging';
 import { GearTracker } from './tracker';
 import { gearView, type PieceRow } from './view-model';
 
@@ -10,8 +10,7 @@ declare function callOverlayHandler(msg: object): Promise<any>;
 const STORAGE_KEY = 'gear-quartermaster';
 const RETRY_MS = 3000;
 const RENDER_MS = 2000;
-const READABLE_SCALE = 0.85;
-const LAYOUTS = ['full', 'no-stats', 'new-only'];
+const PAGE_MS = 8000;
 
 function load() {
   try {
@@ -24,32 +23,39 @@ function load() {
 const tracker = new GearTracker(load());
 const $ = (id: string) => document.getElementById(id)!;
 
-function row(className: string, ...cells: string[]) {
-  const element = document.createElement('div');
-  element.className = className;
-  element.replaceChildren(...cells.map((text) => {
-    const cell = document.createElement('span');
-    cell.textContent = text;
-    return cell;
-  }));
-  return element;
+function element(tag: string, className: string, ...children: (Node | string)[]) {
+  const created = document.createElement(tag);
+  created.className = className;
+  created.append(...children);
+  return created;
 }
 
-function showPieces(id: string, pieces: PieceRow[]) {
-  $(`${id}-title`).hidden = pieces.length === 0;
-  $(id).replaceChildren(...pieces.map(({ slot, count, name, source, worn, gain }) =>
-    row(worn ? 'worn' : '', count > 1 ? `${slot} ×${count}` : slot, name, worn ? '' : source, worn ? '✓' : gain)));
+function pieceElement({ count, name, source, isNew, worn, gain }: PieceRow) {
+  const title = element('div', 'name', count > 1 ? `${name} ×${count}` : name);
+  const where = element('div', 'source', worn ? '✓ wearing it' : [isNew && 'NEW', gain, source].filter(Boolean).join(' · '));
+  return element('div', worn ? 'piece worn' : isNew ? 'piece new' : 'piece', title, where);
 }
 
-function fit() {
-  const card = $('card');
-  let scale = 0;
-  for (const layout of LAYOUTS) {
-    card.dataset.layout = layout;
-    scale = fitScale({ width: card.offsetWidth, height: card.offsetHeight }, { width: innerWidth, height: innerHeight });
-    if (scale >= READABLE_SCALE) break;
+let pageStart = 0;
+let pageSize = 0;
+let pieceCount = 0;
+
+function showPage(pieces: PieceRow[]) {
+  if (pageStart >= pieces.length) pageStart = 0;
+  pieceCount = pieces.length;
+  pageSize = 0;
+  $('page').textContent = pieces.length ? '\u00a0' : '';
+  $('pieces').replaceChildren();
+  for (const piece of pieces.slice(pageStart)) {
+    const added = pieceElement(piece);
+    $('pieces').append(added);
+    if (pageSize > 0 && $('card').offsetHeight > innerHeight) {
+      added.remove();
+      break;
+    }
+    pageSize++;
   }
-  card.style.transform = `scale(${scale})`;
+  $('page').textContent = pageSize < pieceCount ? `${pageStart + 1}–${pageStart + pageSize} of ${pieceCount}` : '';
 }
 
 function render() {
@@ -57,12 +63,7 @@ function render() {
   $('value').textContent = view.value;
   $('detail').textContent = view.detail;
   $('note').textContent = view.note;
-  $('stats').replaceChildren(...view.stats.map(({ name, yours, best }) => row('', name, `${yours}/${best}`)));
-  showPieces('new', view.pieces.filter((piece) => piece.isNew));
-  const rest = view.pieces.filter((piece) => !piece.isNew);
-  showPieces('rest', rest);
-  $('rest-title').textContent = `Still best from earlier levels (${rest.length})`;
-  fit();
+  showPage(view.pieces);
 }
 
 let playerId: number | null = null;
@@ -92,6 +93,10 @@ addOverlayListener('ChangePrimaryPlayer', (e) => {
   readMe();
 });
 startOverlayEvents();
-addEventListener('resize', fit);
+addEventListener('resize', render);
 setInterval(render, RENDER_MS);
+setInterval(() => {
+  pageStart = nextPageStart(pageStart, pageSize, pieceCount);
+  render();
+}, PAGE_MS);
 render();

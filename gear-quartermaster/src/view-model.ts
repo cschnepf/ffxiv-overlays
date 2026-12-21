@@ -5,12 +5,6 @@ import { sourceText } from './sources';
 import { addStats, type GearStats } from './stats';
 import type { GearSnapshot } from './tracker';
 
-export interface StatRow {
-  name: string;
-  yours: number;
-  best: number;
-}
-
 export interface PieceRow {
   slot: Slot;
   count: number;
@@ -25,17 +19,13 @@ export interface GearView {
   value: string;
   detail: string;
   note: string;
-  stats: StatRow[];
   pieces: PieceRow[];
 }
 
 const MONK = 20;
 const WORTH_SHOWING_PCT = 0.05;
-const STAT_NAMES = [
-  ['main', 'STR'], ['directHit', 'DH'], ['criticalHit', 'CRIT'], ['determination', 'DET'], ['skillSpeed', 'SKS'],
-] as const;
 
-const message = (detail: string): GearView => ({ value: '—', detail, note: '', stats: [], pieces: [] });
+const message = (detail: string): GearView => ({ value: '—', detail, note: '', pieces: [] });
 
 function gainText(from: Piece, to: Piece, stats: GearStats, level: number): string {
   const upgraded = addStats(stats, statsOf(to), statsOf(from));
@@ -83,9 +73,8 @@ export function gearView(snapshot: GearSnapshot | null): GearView {
   const pctOf = (target: GearStats) => Math.round((damageMultiplier(stats, level) / damageMultiplier(target, level)) * 100);
   return {
     value: `${pctOf(best.stats)}%`,
-    detail: `of the best level ${level} gear · ${pctOf(best.meldedStats)}% with melds`,
+    detail: `of level ${level} BiS · ${pctOf(best.meldedStats)}% with melds`,
     note: noteText(snapshot),
-    stats: STAT_NAMES.map(([key, name]) => ({ name, yours: stats[key], best: best.stats[key] })),
     pieces: mergeSame(best.pieces.map((piece, i) => pieceRow(piece, i, snapshot, stats))).sort((a, b) => Number(b.isNew) - Number(a.isNew)),
   };
 }
