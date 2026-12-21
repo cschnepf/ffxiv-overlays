@@ -5,24 +5,22 @@
 <title>DPS Coach</title>
 <style>
   html, body { margin: 0; background: transparent; color: #f5f5f7; font: 14px/1.25 "Segoe UI", sans-serif; text-shadow: 0 1px 3px #000; overflow: hidden; }
-  .card { display: inline-block; min-width: 190px; margin: 4px; padding: 5px 10px 7px; border: 1px solid; border-radius: 9px; }
+  .card { display: inline-block; min-width: 180px; margin: 4px; padding: 5px 10px 7px; border: 1px solid; border-radius: 9px; }
   .hot { --light: #ff8a3c; --deep: #ff3d2e; border-color: rgba(255, 138, 60, .6); background: linear-gradient(135deg, rgba(46, 14, 12, .92), rgba(12, 13, 18, .8) 70%); box-shadow: 0 0 6px rgba(255, 61, 46, .5); }
   .warm { --light: #f0b04a; --deep: #b8752a; border-color: rgba(240, 176, 74, .6); background: linear-gradient(135deg, rgba(38, 27, 14, .92), rgba(12, 13, 18, .8) 70%); box-shadow: 0 0 6px rgba(184, 117, 42, .5); }
   .cold { --light: #a6ecff; --deep: #4a9dff; border-color: rgba(166, 236, 255, .5); background: linear-gradient(135deg, rgba(11, 26, 46, .92), rgba(12, 13, 18, .8) 70%); box-shadow: 0 0 6px rgba(74, 157, 255, .5); }
   .idle { --light: #c7ccd6; --deep: #6b7280; border-color: rgba(170, 176, 189, .35); background: rgba(16, 18, 24, .75); }
   .top { display: flex; align-items: center; gap: 10px; }
-  .icon { width: 48px; height: 48px; background: center / contain no-repeat; filter: drop-shadow(0 0 4px var(--deep)); }
-  .hot .icon { background-image: url(icons/hot.svg); }
-  .warm .icon { background-image: url(icons/warm.svg); }
-  .cold .icon { background-image: url(icons/cold.svg); }
-  .idle .icon { background-image: url(icons/idle.svg); filter: none; }
+  .thermometer { width: 44px; height: 88px; flex: none; filter: drop-shadow(0 0 4px var(--deep)); }
+  .idle .thermometer { filter: none; opacity: .7; }
+  .glass { fill: #12141b; stroke: #e9edf5; stroke-width: 2.5; }
+  .marks { stroke: #e9edf5; stroke-width: 2; stroke-linecap: round; }
+  #mercury, .bulb { fill: var(--deep); }
+  #mercury { transition: y .25s linear, height .25s linear; }
+  .shine { fill: #fff; opacity: .75; }
   .label { font-size: 13px; color: #d3d5dc; }
   .value { font-size: 34px; line-height: 1; font-weight: 700; color: var(--light); }
-  .bar { position: relative; height: 5px; margin: 5px 0 4px; border-radius: 3px; background: rgba(255, 255, 255, .15); }
-  #fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--deep), var(--light)); transition: width .25s linear; }
-  .mark { position: absolute; top: -2px; width: 2px; height: 9px; background: #fff; box-shadow: 0 0 2px #000; }
-  .idle .bar { opacity: .45; }
-  .detail { white-space: nowrap; }
+  .detail { margin-top: 3px; white-space: pre; }
   #positionals:empty { display: none; }
   .missed { color: #ff9f5b; }
 </style>
@@ -31,14 +29,19 @@
 <body>
 <div id="card" class="card idle">
   <div class="top">
-    <div class="icon"></div>
+    <svg class="thermometer" viewBox="6 0 44 88" aria-hidden="true">
+      <path class="glass" d="M16 12a8 8 0 0 1 16 0v45a14 14 0 1 1-16 0z"/>
+      <rect id="mercury" x="20.5" y="60" width="7" height="6" rx="3.5"/>
+      <circle class="bulb" cx="24" cy="69" r="10"/>
+      <circle class="shine" cx="20.5" cy="65.5" r="3"/>
+      <path class="marks" d="M35 15h6M35 25h6M35 40h3M35 55h3"/>
+    </svg>
     <div>
       <div class="label">GCD uptime</div>
       <div id="uptime" class="value">—</div>
+      <div id="detail" class="detail">waiting for a pull</div>
     </div>
   </div>
-  <div class="bar"><div id="fill" style="width: 0"></div><i class="mark" style="left: 85%"></i><i class="mark" style="left: 95%"></i></div>
-  <div id="detail" class="detail">waiting for a pull</div>
   <div id="positionals"></div>
 </div>
 <script src="dist/coach.js"></script>

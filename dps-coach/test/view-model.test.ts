@@ -20,7 +20,7 @@ describe('uptimeView', () => {
     expect(uptimeView({ ...snapshot, cancels: 1 }).detail).toBe('1:15 active\n30 GCDs · 1 cancel');
   });
 
-  it.each([[50, 0], [75, 0.5], [100, 1], [30, 0], [104, 1]])('fills the thermometer from 50%% to 100%%: %d%% is %d full', (pct, level) => {
+  it.each([[50, 0], [75, 0.5], [100, 1], [30, 0], [104, 1]])('at %d uptime the thermometer is %d full', (pct, level) => {
     expect(uptimeView({ ...snapshot, pct }).level).toBeCloseTo(level);
   });
 
