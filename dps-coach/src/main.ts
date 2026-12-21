@@ -41,7 +41,8 @@ function logNow(): number {
 function render() {
   const view = uptimeView(tracker?.snapshot(logNow()) ?? null);
   $('uptime').textContent = view.value;
-  $('uptime').className = `value ${view.heat}`;
+  $('card').className = `card ${view.heat}`;
+  $('fill').style.width = `${view.fill}%`;
   $('detail').textContent = view.detail;
   const lines = positionalsView(positionals?.snapshot() ?? []);
   $('positionals').replaceChildren(...lines.map(({ text, missed }) => {

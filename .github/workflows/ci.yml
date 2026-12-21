@@ -28,6 +28,7 @@ jobs:
             mkdir -p "_site/$overlay"
             cp -r "$overlay/index.html" "$overlay/dist" "_site/$overlay/"
           done
+          cp -r dps-coach/icons _site/dps-coach/
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
