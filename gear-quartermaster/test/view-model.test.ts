@@ -27,7 +27,7 @@ describe('gearView', () => {
   });
 
   it('says how much melds can add', () => {
-    expect(gearView(snapshot()).detail).toBe('of level 56 BiS · melds add up to 1.1%');
+    expect(gearView(snapshot()).detail).toBe('of level 56 BiS · melds +1.1%');
   });
 
   it('says when melds are not worth it', () => {
@@ -39,7 +39,7 @@ describe('gearView', () => {
   });
 
   it('says the weapon is assumed until it has been seen', () => {
-    expect(gearView(snapshot()).note).toBe('assumes the best weapon: its damage is not in your stats');
+    expect(gearView(snapshot()).note).toBe('weapon not seen yet: assuming the best');
     expect(gearView(snapshot({ slots: { weapon: jamadhars } })).note).toBe('');
   });
 
@@ -73,13 +73,13 @@ describe('gearView', () => {
   it('hides upgrades under 1% and says what they add together', () => {
     const { pieces, hidden } = gearView(snapshot({ slots: { weapon: jamadhars } }));
     expect(pieces.map((row) => row.slot)).toEqual(['weapon', 'head', 'body', 'hands', 'wrists']);
-    expect(hidden).toMatch(/^6 upgrades under 1% hidden \(~\+\d\.\d% together\)$/);
+    expect(hidden).toMatch(/^6 under 1% hidden \(~\+\d\.\d% total\)$/);
   });
 
   it('never hides a weapon upgrade before seeing your weapon', () => {
     const { pieces, hidden } = gearView(snapshot());
     expect(pieces[0]!.slot).toBe('weapon');
-    expect(hidden).toMatch(/^6 upgrades under 1% hidden \(~\+\d\.\d% together\)$/);
+    expect(hidden).toMatch(/^6 under 1% hidden \(~\+\d\.\d% total\)$/);
   });
 
   it('says nothing is hidden when nothing is', () => {
