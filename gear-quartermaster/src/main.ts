@@ -94,7 +94,8 @@ function ignoreButton({ id, ignored }: PieceRow) {
 function pieceElement(row: PieceRow) {
   const { count, name, source, isNew, worn, gain, ignored } = row;
   const title = element('div', 'name', count > 1 ? `${name} ×${count}` : name);
-  const where = element('div', 'source', worn ? '✓ wearing it' : [isNew && 'NEW', gain, source].filter(Boolean).join(' · '));
+  const facts = [isNew && 'NEW', gain && element('span', 'gain', gain), source].filter(Boolean) as (Node | string)[];
+  const where = element('div', 'source', ...(worn ? ['✓ wearing it'] : facts.flatMap((fact, i) => (i > 0 ? [' · ', fact] : [fact]))));
   const kind = [worn ? 'worn' : isNew && 'new', ignored && 'ignored'].filter(Boolean).join(' ');
   return element('div', `piece ${kind}`, element('div', 'about', title, where), ...(worn ? [] : [ignoreButton(row)]));
 }
@@ -134,6 +135,7 @@ function render() {
   if (looks === drawn) return;
   drawn = looks;
   $('value').textContent = view.value;
+  $('score').style.width = view.value.endsWith('%') ? view.value : '0';
   $('detail').textContent = view.detail;
   $('note').textContent = view.note;
   $('ignored').textContent = showing === 'pieces' ? view.ignored : '';
