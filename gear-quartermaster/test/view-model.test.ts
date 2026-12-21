@@ -44,25 +44,30 @@ describe('gearView', () => {
   it('puts your stats next to the best set', () => {
     const { stats } = gearView(snapshot());
     const best = bestSet(56).stats;
-    expect(stats.map((row) => row.name)).toEqual(['Strength', 'Direct hit', 'Critical hit', 'Determination', 'Skill speed']);
-    expect(stats[0]).toEqual({ name: 'Strength', yours: 616, best: best.main });
-    expect(stats[4]).toEqual({ name: 'Skill speed', yours: 534, best: best.skillSpeed });
+    expect(stats.map((row) => row.name)).toEqual(['STR', 'DH', 'CRIT', 'DET', 'SKS']);
+    expect(stats[0]).toEqual({ name: 'STR', yours: 616, best: best.main });
+    expect(stats[4]).toEqual({ name: 'SKS', yours: 534, best: best.skillSpeed });
   });
 
   const rowFor = (slot: string, over: Partial<GearSnapshot> = {}) => gearView(snapshot(over)).pieces.find((row) => row.slot === slot)!;
 
   it('lists the whole best set without any piece having been seen', () => {
     const { pieces } = gearView(snapshot());
-    expect(pieces).toHaveLength(11);
+    expect(pieces.reduce((count, row) => count + row.count, 0)).toBe(11);
     expect(pieces.every((row) => row.worn === null && row.source !== '')).toBe(true);
   });
 
   it('puts what just unlocked at your level first, with where to get it', () => {
     const { pieces } = gearView(snapshot());
-    expect(pieces.map((row) => row.slot)).toEqual(['weapon', 'legs', 'feet', 'ears', 'neck', 'ring', 'ring', 'head', 'body', 'hands', 'wrists']);
-    expect(pieces.map((row) => row.isNew)).toEqual([...Array(7).fill(true), ...Array(4).fill(false)]);
-    expect(rowFor('legs')).toMatchObject({ name: 'Dragonskin Breeches of Striking HQ', source: 'craft (LTW) or market board' });
+    expect(pieces.map((row) => row.slot)).toEqual(['weapon', 'legs', 'feet', 'ears', 'neck', 'ring', 'head', 'body', 'hands', 'wrists']);
+    expect(pieces.map((row) => row.isNew)).toEqual([...Array(6).fill(true), ...Array(4).fill(false)]);
+    expect(rowFor('legs')).toMatchObject({ name: 'Dragonskin Breeches of Striking HQ', source: 'craft LTW / market' });
     expect(rowFor('body')).toMatchObject({ name: 'Orthodox Tunic of Striking', source: 'The Aery (55)', gain: '' });
+  });
+
+  it('shows two of the same ring as one row', () => {
+    expect(rowFor('ring').count).toBe(2);
+    expect(rowFor('legs').count).toBe(1);
   });
 
   it('estimates what a new piece adds over the best of the level before', () => {

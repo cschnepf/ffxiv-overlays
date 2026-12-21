@@ -5,7 +5,7 @@ import { piece } from './gear';
 
 describe('sourceText', () => {
   it.each([
-    ['pair of dragonskin breeches of striking', 'craft (LTW) or market board'],
+    ['pair of dragonskin breeches of striking', 'craft LTW / market'],
     ['orthodox tunic of striking', 'The Aery (55)'],
     ['pair of burning fists', 'NPC shop'],
     ["augmented Shire pankratiast's headband", "exchange Allagan Tomestone of Poetics / Shire Pankratiast's Headband"],
