@@ -125,6 +125,9 @@ function showPage(rows: HTMLElement[]) {
   $('page').textContent = shown < rows.length ? `${shown > 1 ? `${pager.start + 1}–${end}` : end} of ${rows.length}` : '';
   button('back').disabled = !pager.canGoBack;
   button('next').disabled = end >= rows.length;
+  const onePage = !pager.canGoBack && end >= rows.length;
+  $('back').hidden = onePage;
+  $('next').hidden = onePage;
   $('switch').textContent = showing === 'pieces' ? 'Stats' : 'Gear';
 }
 
