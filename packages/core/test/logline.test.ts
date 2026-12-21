@@ -101,6 +101,19 @@ describe('parseLogLine', () => {
   });
 
   it('ignores line types it does not use', () => {
-    expect(parseLogLine(split('00|2026-12-17T12:00:00.0000000-07:00|0039||chat|hash'))).toBeNull();
+    expect(parseLogLine(split('01|2026-12-17T12:00:00.0000000-07:00|0039||chat|hash'))).toBeNull();
+  });
+});
+
+describe('system messages', () => {
+  const chat = (code: string, speaker: string, text: string) => ['00', '2026-12-21T14:36:58.0000000-07:00', code, speaker, text, 'hash'];
+
+  it.each(['0039', '0839'])('reads game messages on channel %s', (code) => {
+    expect(parseLogLine(chat(code, '', 'Hello.'))).toMatchObject({ type: 'systemMessage', text: 'Hello.' });
+  });
+
+  it('ignores what characters say', () => {
+    expect(parseLogLine(chat('0039', 'Someone', 'I am equipped.'))).toBeNull();
+    expect(parseLogLine(chat('000A', '', 'I am equipped.'))).toBeNull();
   });
 });

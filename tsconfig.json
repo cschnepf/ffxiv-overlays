@@ -10,5 +10,5 @@
     "lib": ["ES2022", "DOM"],
     "paths": { "@ffxiv/core": ["./packages/core/src/index.ts"] }
   },
-  "include": ["packages/*/src", "packages/*/test", "dps-coach/src", "dps-coach/test"]
+  "include": ["packages/*/src", "packages/*/test", "dps-coach/src", "dps-coach/test", "gear-quartermaster/src", "gear-quartermaster/test"]
 }

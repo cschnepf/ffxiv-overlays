@@ -1,0 +1,1 @@
+{ "name": "gear-quartermaster", "private": true, "type": "module", "dependencies": { "@ffxiv/core": "*" } }
