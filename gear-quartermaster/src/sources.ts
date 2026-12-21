@@ -14,11 +14,11 @@ const sources = data as Record<string, Source>;
 export function sourceText(item: Item): string {
   const { crafters, duties, currencies, vendor } = sources[item.id] ?? {};
   const ways = [
-    crafters && `craft (${crafters.join('/')})`,
+    crafters && `craft ${crafters.join('/')}`,
     duties && duties.map(({ name, level }) => `${name} (${level})`).join(' / '),
-    item.tradable && 'market board',
+    item.tradable && 'market',
   ].filter(Boolean);
-  if (ways.length) return ways.join(' or ');
+  if (ways.length) return ways.join(' / ');
   if (currencies) return `exchange ${currencies.slice(0, MAX_CURRENCIES).join(' / ')}`;
   return vendor ? 'NPC shop' : '';
 }

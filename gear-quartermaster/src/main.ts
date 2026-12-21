@@ -1,6 +1,7 @@
 import { parseLogLine } from '@ffxiv/core';
+import { fitScale } from './fit';
 import { GearTracker } from './tracker';
-import { gearView } from './view-model';
+import { gearView, type PieceRow } from './view-model';
 
 declare function addOverlayListener(event: string, cb: (e: any) => void): void;
 declare function startOverlayEvents(): void;
@@ -9,6 +10,8 @@ declare function callOverlayHandler(msg: object): Promise<any>;
 const STORAGE_KEY = 'gear-quartermaster';
 const RETRY_MS = 3000;
 const RENDER_MS = 2000;
+const READABLE_SCALE = 0.85;
+const LAYOUTS = ['full', 'no-stats', 'new-only'];
 
 function load() {
   try {
@@ -32,14 +35,34 @@ function row(className: string, ...cells: string[]) {
   return element;
 }
 
+function showPieces(id: string, pieces: PieceRow[]) {
+  $(`${id}-title`).hidden = pieces.length === 0;
+  $(id).replaceChildren(...pieces.map(({ slot, count, name, source, worn, gain }) =>
+    row(worn ? 'worn' : '', count > 1 ? `${slot} ×${count}` : slot, name, worn ? '' : source, worn ? '✓' : gain)));
+}
+
+function fit() {
+  const card = $('card');
+  let scale = 0;
+  for (const layout of LAYOUTS) {
+    card.dataset.layout = layout;
+    scale = fitScale({ width: card.offsetWidth, height: card.offsetHeight }, { width: innerWidth, height: innerHeight });
+    if (scale >= READABLE_SCALE) break;
+  }
+  card.style.transform = `scale(${scale})`;
+}
+
 function render() {
   const view = gearView(tracker.snapshot());
   $('value').textContent = view.value;
   $('detail').textContent = view.detail;
   $('note').textContent = view.note;
-  $('stats').replaceChildren(...view.stats.map(({ name, yours, best }) => row('', name, String(yours), String(best))));
-  $('pieces').replaceChildren(...view.pieces.map(({ slot, name, source, isNew, worn, gain }) =>
-    row(worn ? 'worn' : isNew ? 'new' : '', isNew ? `NEW ${slot}` : slot, name, worn ? '' : source, worn ? '✓' : gain)));
+  $('stats').replaceChildren(...view.stats.map(({ name, yours, best }) => row('', name, `${yours}/${best}`)));
+  showPieces('new', view.pieces.filter((piece) => piece.isNew));
+  const rest = view.pieces.filter((piece) => !piece.isNew);
+  showPieces('rest', rest);
+  $('rest-title').textContent = `Still best from earlier levels (${rest.length})`;
+  fit();
 }
 
 let playerId: number | null = null;
@@ -69,5 +92,6 @@ addOverlayListener('ChangePrimaryPlayer', (e) => {
   readMe();
 });
 startOverlayEvents();
+addEventListener('resize', fit);
 setInterval(render, RENDER_MS);
 render();

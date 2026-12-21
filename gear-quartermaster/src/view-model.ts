@@ -13,6 +13,7 @@ export interface StatRow {
 
 export interface PieceRow {
   slot: Slot;
+  count: number;
   name: string;
   source: string;
   isNew: boolean;
@@ -31,8 +32,7 @@ export interface GearView {
 const MONK = 20;
 const WORTH_SHOWING_PCT = 0.05;
 const STAT_NAMES = [
-  ['main', 'Strength'], ['directHit', 'Direct hit'], ['criticalHit', 'Critical hit'],
-  ['determination', 'Determination'], ['skillSpeed', 'Skill speed'],
+  ['main', 'STR'], ['directHit', 'DH'], ['criticalHit', 'CRIT'], ['determination', 'DET'], ['skillSpeed', 'SKS'],
 ] as const;
 
 const message = (detail: string): GearView => ({ value: '—', detail, note: '', stats: [], pieces: [] });
@@ -46,7 +46,7 @@ function gainText(from: Piece, to: Piece, stats: GearStats, level: number): stri
 function pieceRow(best: Piece, index: number, { slots, level }: GearSnapshot, stats: GearStats): PieceRow {
   const { slot } = best.item;
   const isNew = best.item.level === level && supportsLevel(level - 1);
-  const row = { slot, name: labelOf(best), source: sourceText(best.item), isNew };
+  const row = { slot, count: 1, name: labelOf(best), source: sourceText(best.item), isNew };
   const isBest = (piece?: Piece) => piece?.item === best.item && piece.hq === best.hq;
   if (slot === 'ring' ? isBest(slots.ring1) || isBest(slots.ring2) : isBest(slots[slot])) return { ...row, worn: true, gain: '' };
 
@@ -54,6 +54,16 @@ function pieceRow(best: Piece, index: number, { slots, level }: GearSnapshot, st
   if (current) return { ...row, worn: false, gain: gainText(current, best, stats, level) };
   const estimate = isNew && gainText(bestSet(level - 1).pieces[index]!, best, stats, level);
   return { ...row, worn: null, gain: estimate ? `~${estimate}` : '' };
+}
+
+function mergeSame(rows: PieceRow[]): PieceRow[] {
+  const merged: PieceRow[] = [];
+  for (const row of rows) {
+    const last = merged.at(-1);
+    if (last?.slot === row.slot && last.name === row.name) merged[merged.length - 1] = { ...last, count: last.count + 1 };
+    else merged.push(row);
+  }
+  return merged;
 }
 
 function noteText({ synced, level, slots }: GearSnapshot): string {
@@ -76,6 +86,6 @@ export function gearView(snapshot: GearSnapshot | null): GearView {
     detail: `of the best level ${level} gear · ${pctOf(best.meldedStats)}% with melds`,
     note: noteText(snapshot),
     stats: STAT_NAMES.map(([key, name]) => ({ name, yours: stats[key], best: best.stats[key] })),
-    pieces: best.pieces.map((piece, i) => pieceRow(piece, i, snapshot, stats)).sort((a, b) => Number(b.isNew) - Number(a.isNew)),
+    pieces: mergeSame(best.pieces.map((piece, i) => pieceRow(piece, i, snapshot, stats))).sort((a, b) => Number(b.isNew) - Number(a.isNew)),
   };
 }
