@@ -6,7 +6,7 @@ export default defineConfig({
     alias: { '@ffxiv/core': fileURLToPath(new URL('./packages/core/src/index.ts', import.meta.url)) },
   },
   test: {
-    include: ['packages/*/test/**/*.test.ts', 'dps-coach/test/**/*.test.ts'],
-    coverage: { include: ['packages/*/src/**', 'dps-coach/src/**'], reporter: ['text'] },
+    include: ['packages/*/test/**/*.test.ts', 'dps-coach/test/**/*.test.ts', 'gear-quartermaster/test/**/*.test.ts'],
+    coverage: { include: ['packages/*/src/**', 'dps-coach/src/**', 'gear-quartermaster/src/**'], reporter: ['text'] },
   },
 });

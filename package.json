@@ -4,14 +4,15 @@
   "type": "module",
   "workspaces": [
     "packages/*",
-    "dps-coach"
+    "dps-coach",
+    "gear-quartermaster"
   ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "build": "esbuild dps-coach/src/main.ts --bundle --format=iife --target=chrome100 --outfile=dps-coach/dist/coach.js"
+    "build": "esbuild dps-coach/src/main.ts --bundle --format=iife --target=chrome100 --outfile=dps-coach/dist/coach.js && esbuild gear-quartermaster/src/main.ts --bundle --format=iife --target=chrome100 --outfile=gear-quartermaster/dist/quartermaster.js"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.2",
