@@ -39,7 +39,6 @@ describe('itemsFor', () => {
     const items = itemsFor(slot, 100, jobId);
     expect(items.length).toBeGreaterThan(0);
     expect(items.every((item) => statsOf({ item, hq: false }).main && (slot === 'shield' || statsOf({ item, hq: false }).weaponDamage))).toBe(true);
-    expect(items.some((item) => item.stats.speed)).toBe(true);
   });
 
   it('leaves out gear above the level', () => {

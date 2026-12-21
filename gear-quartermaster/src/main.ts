@@ -1,7 +1,14 @@
 import { parseLogLine } from '@ffxiv/core';
 import { Pager } from './paging';
+import { hasGear, type Item, setGear } from './items';
+import { jobIdOf, jobOf } from './jobs';
+import { Loader } from './loader';
+import { fetchSource, type Source, sourceText } from './sources';
+import { browserStore } from './store';
 import { GearTracker } from './tracker';
-import { gearView, type PieceRow, type StatRow } from './view-model';
+import { gearView, loadingView, type PieceRow, type StatRow } from './view-model';
+import { WaitingLine } from './waiting-line';
+import { fetchGear } from './xivapi';
 
 declare function addOverlayListener(event: string, cb: (e: any) => void): void;
 declare function startOverlayEvents(): void;
@@ -9,7 +16,8 @@ declare function callOverlayHandler(msg: object): Promise<any>;
 
 const STORAGE_KEY = 'gear-quartermaster';
 const RETRY_MS = 3000;
-const RENDER_MS = 2000;
+const RENDER_MS = 1000;
+const DAY_MS = 86_400_000;
 const TEXT_SIZE_KEY = 'gear-quartermaster-text-size';
 const TEXT_SIZE = { default: 15, min: 11, max: 24 };
 
@@ -22,6 +30,39 @@ function load() {
 }
 
 const tracker = new GearTracker(load());
+const store = browserStore(STORAGE_KEY);
+const gear = new Loader<Item[]>({
+  prefix: 'gear/1/', store, maxAgeMs: DAY_MS, parallel: 1, onChange: gearChanged,
+  fetch: (jobId, signal) => fetchGear(Number(jobId), signal),
+});
+const sources = new Loader<Source>({ prefix: 'source/1/', store, maxAgeMs: 7 * DAY_MS, parallel: 4, onChange: render, fetch: fetchSource });
+const line = new WaitingLine(isReady);
+
+function isReady(jobId: number) {
+  if (!jobOf(jobId) || hasGear(jobId)) return true;
+  const status = gear.get(String(jobId));
+  if (status.state !== 'ready') return false;
+  setGear(jobId, status.value);
+  return true;
+}
+
+function gearChanged() {
+  line.run();
+  render();
+}
+
+function currentView() {
+  const { waitingFor } = line;
+  if (waitingFor !== null) {
+    const status = gear.get(String(waitingFor));
+    if (status.state !== 'ready') return loadingView(waitingFor, status, Date.now());
+  }
+  const snapshot = tracker.snapshot();
+  const status = snapshot && jobOf(snapshot.jobId) ? gear.get(String(snapshot.jobId)) : null;
+  const outdatedFrom = status?.state === 'ready' ? status.outdatedFrom : undefined;
+  return gearView(snapshot, (item) => sourceText(item, sources.get(String(item.id))), outdatedFrom);
+}
+
 const $ = (id: string) => document.getElementById(id)!;
 const button = (id: string) => $(id) as HTMLButtonElement;
 
@@ -66,7 +107,7 @@ function showPage(rows: HTMLElement[]) {
 }
 
 function render() {
-  const view = gearView(tracker.snapshot());
+  const view = currentView();
   $('value').textContent = view.value;
   $('detail').textContent = view.detail;
   $('note').textContent = view.note;
@@ -101,18 +142,22 @@ async function readMe() {
     setTimeout(readMe, RETRY_MS);
     return;
   }
-  if (tracker.snapshot()) tracker.setLevel(me.Job, me.Level);
-  else tracker.setJob(me.Job, me.Level);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(tracker.save()));
+  line.add(jobIdOf(me.Job), () => {
+    if (tracker.snapshot()) tracker.setLevel(me.Job, me.Level);
+    else tracker.setJob(me.Job, me.Level);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tracker.save()));
+  });
   render();
 }
 
 addOverlayListener('LogLine', (e) => {
   const event = parseLogLine(e.line);
   if (!event) return;
-  tracker.handle(event);
+  const aboutGear = event.type === 'playerStats' || event.type === 'systemMessage' || event.type === 'contentFinder';
+  // Other lines only tell the time, so there is no need to keep them while waiting.
+  if (aboutGear || line.waitingFor === null) line.add(event.type === 'playerStats' ? jobIdOf(event.jobId) : null, () => tracker.handle(event));
   if (event.type === 'playerStats') readMe();
-  if (event.type === 'playerStats' || event.type === 'systemMessage' || event.type === 'contentFinder') render();
+  if (aboutGear) render();
 });
 addOverlayListener('ChangePrimaryPlayer', (e) => {
   playerId = e.charID;
