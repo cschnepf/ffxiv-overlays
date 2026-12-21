@@ -94,6 +94,51 @@ describe('GearTracker', () => {
     expect(snap.slots.weapon?.item.name).toBe('Titanium Jamadhars');
   });
 
+  describe('changes the log does not name', () => {
+    const wearJamadhars = [say(10, `${LINK}Pair of titanium jamadhars ${HQ} equipped.`), statsAt(10.5, newWeaponStats)];
+    const later = say(60, 'later');
+
+    it('works out the piece taken off when only the new one is named', () => {
+      const snap = play([statsAt(1), say(5, 'later'), ...wearJamadhars, later]).snapshot()!;
+      expect(snap.lastSwap).toMatchObject({ from: { item: { name: 'Dreadwyrm Claws' } }, to: { item: { name: 'Titanium Jamadhars' } }, inferred: true });
+    });
+
+    it.each(['Gear recommended for a monk equipped.', '“Monk” equipped.'])('works out a single known piece changed by "%s"', (message) => {
+      const snap = play([statsAt(1), say(5, 'later'), ...wearJamadhars, statsAt(20.5), say(20, message), later]).snapshot()!;
+      expect(snap.slots.weapon?.item.name).toBe('Dreadwyrm Claws');
+      expect(snap.lastSwap).toMatchObject({ from: { item: { name: 'Titanium Jamadhars' }, hq: true }, inferred: true });
+    });
+
+    it('uses the known piece when the log skips the removal', () => {
+      const snap = play([statsAt(1), ...wearJamadhars, say(20, `${LINK}Pair of dreadwyrm claws equipped.`)]).snapshot()!;
+      expect(snap.lastSwap).toMatchObject({ from: { item: { name: 'Titanium Jamadhars' } }, inferred: false });
+    });
+
+    it('leaves the old piece unknown when no item explains the change', () => {
+      const snap = play([statsAt(1, { criticalHit: 511 }), say(5, 'later'), ...wearJamadhars, later]).snapshot()!;
+      expect(snap.lastSwap).toBeNull();
+      expect(snap.slots.weapon?.item.name).toBe('Titanium Jamadhars');
+    });
+
+    it('notices after a duty that a gear set changed inside it', () => {
+      const snap = play([
+        statsAt(1), ...wearJamadhars, duty(20, true), statsAt(21, { criticalHit: 400 }), say(22, '“Monk” equipped.'), say(30, 'later'),
+        duty(40, false), statsAt(41, { ...newWeaponStats, criticalHit: 540 }), later,
+      ]).snapshot()!;
+      expect(snap.slots).toEqual({});
+    });
+  });
+
+  it("ignores another job's stats logged under this job during a swap", () => {
+    const tracker = play([statsAt(1)]);
+    const darkKnight = { strength: 1803, directHit: 384, criticalHit: 998, determination: 1356, skillSpeed: 587 };
+    tracker.handle(statsAt(10, darkKnight));
+    tracker.handle(statsAt(10, darkKnight, 32));
+    tracker.setLevel(32, 80);
+    play([statsAt(20)], 56, tracker);
+    expect(tracker.snapshot()).toMatchObject({ jobId: MNK, stats: { main: 616, criticalHit: 502 } });
+  });
+
   it('keeps each job apart', () => {
     const snap = play([statsAt(1), ...swapWeapon(10), statsAt(10.5, newWeaponStats), statsAt(20, {}, 32)]).snapshot()!;
     expect(snap).toMatchObject({ jobId: 32, slots: {} });

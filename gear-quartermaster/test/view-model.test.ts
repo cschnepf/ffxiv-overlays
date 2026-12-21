@@ -35,7 +35,7 @@ describe('gearView', () => {
 
   it('says the weapon is assumed until it has been seen', () => {
     expect(gearView(snapshot()).note).toBe('weapon not seen yet, assuming the best: re-equip it by hand');
-    expect(gearView(snapshot({ slots: { weapon: jamadhars } })).note).toBe('1 of 11 pieces known');
+    expect(gearView(snapshot({ slots: { weapon: jamadhars } })).note).toBe('1 of 11 pieces seen: re-equip others by hand to compare them');
   });
 
   it('mentions sync', () => {
@@ -43,20 +43,25 @@ describe('gearView', () => {
   });
 
   it('warns when a swap is a downgrade', () => {
-    const { swap } = gearView(snapshot({ slots: { weapon: jamadhars }, lastSwap: { from: claws, to: jamadhars } }));
+    const { swap } = gearView(snapshot({ slots: { weapon: jamadhars }, lastSwap: { from: claws, to: jamadhars, inferred: false } }));
     expect(swap).toMatchObject({ worse: true });
     expect(swap!.text).toMatch(/^Titanium Jamadhars HQ: \d\.\d% worse than Dreadwyrm Claws$/);
   });
 
   it('confirms an upgrade', () => {
-    const { swap } = gearView(snapshot({ slots: { weapon: claws }, lastSwap: { from: jamadhars, to: claws } }));
+    const { swap } = gearView(snapshot({ slots: { weapon: claws }, lastSwap: { from: jamadhars, to: claws, inferred: false } }));
     expect(swap).toMatchObject({ worse: false });
     expect(swap!.text).toMatch(/better than Titanium Jamadhars HQ$/);
   });
 
   it('calls an even swap even', () => {
-    const { swap } = gearView(snapshot({ slots: { weapon: claws }, lastSwap: { from: claws, to: claws } }));
+    const { swap } = gearView(snapshot({ slots: { weapon: claws }, lastSwap: { from: claws, to: claws, inferred: false } }));
     expect(swap!.text).toBe('Dreadwyrm Claws: same as Dreadwyrm Claws');
+  });
+
+  it('says when a swap was worked out from stats', () => {
+    const { swap } = gearView(snapshot({ slots: { weapon: claws }, lastSwap: { from: jamadhars, to: claws, inferred: true } }));
+    expect(swap!.text).toMatch(/Titanium Jamadhars HQ \(worked out from stats\)$/);
   });
 
   it('lists the biggest known gaps first, at most three', () => {
