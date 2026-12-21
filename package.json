@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "build": "esbuild dps-coach/src/main.ts --bundle --format=iife --target=chrome100 --outfile=dps-coach/dist/coach.js && esbuild gear-quartermaster/src/main.ts --bundle --format=iife --target=chrome100 --outfile=gear-quartermaster/dist/quartermaster.js"
+    "build": "esbuild dps-coach/src/main.ts --bundle --format=iife --target=chrome100 --outfile=dps-coach/dist/coach.js && esbuild gear-quartermaster/src/main.ts --bundle --format=iife --target=chrome100 --outfile=gear-quartermaster/dist/quartermaster.js",
+    "build-sources": "esbuild scripts/build-sources.ts --bundle --platform=node --format=esm --outfile=scripts/dist/build-sources.mjs && node scripts/dist/build-sources.mjs"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.2",

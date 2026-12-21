@@ -33,7 +33,7 @@ async function searchItems(): Promise<Fields[]> {
     query: `+ClassJobCategory.MNK=true +LevelItem>=${MIN_ITEM_LEVEL} +LevelEquip<=${MAX_LEVEL}`,
   });
   for (;;) {
-    rows.push(...page.results.map((r: { fields: Fields }) => r.fields));
+    rows.push(...page.results.map((r: { row_id: number; fields: Fields }) => ({ ...r.fields, id: r.row_id })));
     if (!page.next) return rows;
     page = await getJson('search', { cursor: page.next, fields: ITEM_FIELDS, limit: '500' });
   }
@@ -52,7 +52,7 @@ function toItem(f: Fields) {
   const hq = { ...stats };
   if (f.CanBeHq) addParams(hq, f.BaseParamSpecial, f.BaseParamValueSpecial);
   return {
-    name: f.Name, logName: String(f.Singular).toLowerCase(), slot: SLOTS[f['EquipSlotCategory@as(raw)']],
+    id: f.id, name: f.Name, logName: String(f.Singular).toLowerCase(), slot: SLOTS[f['EquipSlotCategory@as(raw)']],
     level: f.LevelEquip, itemLevel: f['LevelItem@as(raw)'], melds: f.MateriaSlotCount,
     ...(f.IsUnique && { unique: true }), ...(!f.IsUntradable && { tradable: true }),
     stats, ...(f.CanBeHq && { hq }),

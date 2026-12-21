@@ -4,6 +4,7 @@ import { type GearStats, NO_STATS } from './stats';
 export type Slot = 'weapon' | 'head' | 'body' | 'hands' | 'legs' | 'feet' | 'ears' | 'neck' | 'wrists' | 'ring';
 
 export interface Item {
+  id: number;
   name: string;
   logName: string;
   slot: Slot;
