@@ -77,13 +77,13 @@ function hiddenText(small: RatedRow[]): string {
   if (small.length === 0) return '';
   const together = small.reduce((sum, row) => sum + Math.max(0, row.gainPct!), 0);
   const estimated = small.some((row) => row.worn === null);
-  return `${small.length} upgrade${small.length > 1 ? 's' : ''} under ${WORTH_IT_PCT}% hidden (${estimated ? '~' : ''}${signed(together)} together)`;
+  return `${small.length} under ${WORTH_IT_PCT}% hidden (${estimated ? '~' : ''}${signed(together)} total)`;
 }
 
 function meldText(best: BestSet, level: number): string {
   const pct = gainOver(best.stats, best.meldedStats, level);
   if (pct === 0) return '';
-  return pct < WORTH_IT_PCT ? ` · skip melds (${signed(pct)})` : ` · melds add up to ${pct.toFixed(1)}%`;
+  return pct < WORTH_IT_PCT ? ` · skip melds (${signed(pct)})` : ` · melds ${signed(pct)}`;
 }
 
 function byWorth(a: RatedRow, b: RatedRow): number {
@@ -102,7 +102,7 @@ function mergeSame(rows: PieceRow[]): PieceRow[] {
 
 function noteText({ synced, level, slots }: GearSnapshot): string {
   if (synced) return `synced: showing your level ${level} gear`;
-  return slots.weapon ? '' : 'assumes the best weapon: its damage is not in your stats';
+  return slots.weapon ? '' : 'weapon not seen yet: assuming the best';
 }
 
 export function gearView(snapshot: GearSnapshot | null): GearView {
