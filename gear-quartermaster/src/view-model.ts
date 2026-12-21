@@ -1,4 +1,4 @@
-import { bestSet } from './best';
+import { type BestSet, bestSet } from './best';
 import { damageMultiplier, supportsLevel } from './formulas';
 import { labelOf, type Piece, type Slot, statsOf } from './items';
 import { sourceText } from './sources';
@@ -27,6 +27,11 @@ export interface GearView {
   note: string;
   stats: StatRow[];
   pieces: PieceRow[];
+  hidden: string;
+}
+
+interface RatedRow extends PieceRow {
+  gainPct: number | null;
 }
 
 const MONK = 20;
@@ -34,27 +39,55 @@ const STAT_NAMES = [
   ['main', 'Strength'], ['directHit', 'Direct hit'], ['criticalHit', 'Critical hit'],
   ['determination', 'Determination'], ['skillSpeed', 'Skill speed'],
 ] as const;
-const WORTH_SHOWING_PCT = 0.05;
+const WORTH_IT_PCT = 1;
 
-const message = (detail: string): GearView => ({ value: '—', detail, note: '', stats: [], pieces: [] });
+const message = (detail: string): GearView => ({ value: '—', detail, note: '', stats: [], pieces: [], hidden: '' });
 
-function gainText(from: Piece, to: Piece, stats: GearStats, level: number): string {
-  const upgraded = addStats(stats, statsOf(to), statsOf(from));
-  const pct = (damageMultiplier(upgraded, level) / damageMultiplier(stats, level) - 1) * 100;
-  return pct >= WORTH_SHOWING_PCT ? `+${pct.toFixed(1)}%` : '';
+const gainOver = (from: GearStats, to: GearStats, level: number) => (damageMultiplier(to, level) / damageMultiplier(from, level) - 1) * 100;
+const signed = (pct: number) => `+${pct.toFixed(1)}%`;
+
+function pieceGain(from: Piece, to: Piece, stats: GearStats, level: number): number {
+  return gainOver(stats, addStats(stats, statsOf(to), statsOf(from)), level);
 }
 
-function pieceRow(best: Piece, index: number, { slots, level }: GearSnapshot, stats: GearStats): PieceRow {
+function pieceRow(best: Piece, index: number, { slots, level }: GearSnapshot, stats: GearStats): RatedRow {
   const { slot } = best.item;
   const isNew = best.item.level === level && supportsLevel(level - 1);
   const row = { slot, count: 1, name: labelOf(best), source: sourceText(best.item), isNew };
   const isBest = (piece?: Piece) => piece?.item === best.item && piece.hq === best.hq;
-  if (slot === 'ring' ? isBest(slots.ring1) || isBest(slots.ring2) : isBest(slots[slot])) return { ...row, worn: true, gain: '' };
+  if (slot === 'ring' ? isBest(slots.ring1) || isBest(slots.ring2) : isBest(slots[slot])) {
+    return { ...row, worn: true, gain: '', gainPct: null };
+  }
 
   const current = slot === 'ring' ? undefined : slots[slot];
-  if (current) return { ...row, worn: false, gain: gainText(current, best, stats, level) };
-  const estimate = isNew && gainText(bestSet(level - 1).pieces[index]!, best, stats, level);
-  return { ...row, worn: null, gain: estimate ? `~${estimate}` : '' };
+  if (current) {
+    const gainPct = pieceGain(current, best, stats, level);
+    return { ...row, worn: false, gain: signed(gainPct), gainPct };
+  }
+  if (!isNew) return { ...row, worn: null, gain: '', gainPct: null };
+  const gainPct = pieceGain(bestSet(level - 1).pieces[index]!, best, stats, level);
+  return { ...row, worn: null, gain: `~${signed(gainPct)}`, gainPct };
+}
+
+// An unseen weapon could be far behind the estimate, so its upgrade is never small.
+const isSmall = ({ slot, worn, gainPct }: RatedRow) =>
+  gainPct !== null && gainPct < WORTH_IT_PCT && !(slot === 'weapon' && worn === null);
+
+function hiddenText(small: RatedRow[]): string {
+  if (small.length === 0) return '';
+  const together = small.reduce((sum, row) => sum + Math.max(0, row.gainPct!), 0);
+  const estimated = small.some((row) => row.worn === null);
+  return `${small.length} under ${WORTH_IT_PCT}% hidden (${estimated ? '~' : ''}${signed(together)} total)`;
+}
+
+function meldText(best: BestSet, level: number): string {
+  const pct = gainOver(best.stats, best.meldedStats, level);
+  if (pct === 0) return '';
+  return pct < WORTH_IT_PCT ? ` · skip melds (${signed(pct)})` : ` · melds ${signed(pct)}`;
+}
+
+function byWorth(a: RatedRow, b: RatedRow): number {
+  return Number(a.worn === true) - Number(b.worn === true) || (b.gainPct ?? 0) - (a.gainPct ?? 0);
 }
 
 function mergeSame(rows: PieceRow[]): PieceRow[] {
@@ -69,7 +102,7 @@ function mergeSame(rows: PieceRow[]): PieceRow[] {
 
 function noteText({ synced, level, slots }: GearSnapshot): string {
   if (synced) return `synced: showing your level ${level} gear`;
-  return slots.weapon ? '' : 'assumes the best weapon: its damage is not in your stats';
+  return slots.weapon ? '' : 'weapon not seen yet: assuming the best';
 }
 
 export function gearView(snapshot: GearSnapshot | null): GearView {
@@ -81,12 +114,13 @@ export function gearView(snapshot: GearSnapshot | null): GearView {
   const best = bestSet(level);
   const weaponDamage = slots.weapon ? statsOf(slots.weapon).weaponDamage : best.stats.weaponDamage;
   const stats = { ...snapshot.stats, weaponDamage };
-  const pctOf = (target: GearStats) => Math.round((damageMultiplier(stats, level) / damageMultiplier(target, level)) * 100);
+  const rated = best.pieces.map((piece, i) => pieceRow(piece, i, snapshot, stats));
   return {
-    value: `${pctOf(best.stats)}%`,
-    detail: `of level ${level} BiS · ${pctOf(best.meldedStats)}% with melds`,
+    value: `${Math.round((damageMultiplier(stats, level) / damageMultiplier(best.stats, level)) * 100)}%`,
+    detail: `of level ${level} BiS${meldText(best, level)}`,
     note: noteText(snapshot),
     stats: STAT_NAMES.map(([key, name]) => ({ name, yours: stats[key], best: best.stats[key] })),
-    pieces: mergeSame(best.pieces.map((piece, i) => pieceRow(piece, i, snapshot, stats))).sort((a, b) => Number(b.isNew) - Number(a.isNew)),
+    pieces: mergeSame(rated.filter((row) => !isSmall(row)).sort(byWorth)),
+    hidden: hiddenText(rated.filter(isSmall)),
   };
 }
