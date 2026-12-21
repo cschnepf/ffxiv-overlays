@@ -16,4 +16,18 @@ describe('WaitingLine', () => {
     expect(ran).toEqual(['monk', 'warrior', 'axe equipped']);
     expect(line.waitingFor).toBeNull();
   });
+
+  it('gives up on a job once another one is played, keeping what is not about gear', () => {
+    const done: string[] = [];
+    const line = new WaitingLine((jobId) => jobId === 20);
+    line.add(19, () => done.push('paladin stats'));
+    line.add(null, () => done.push('paladin gear'));
+    line.add(null, () => done.push('entered duty'), true);
+    line.play(19);
+    expect(line.waitingFor).toBe(19);
+    line.play(20);
+    line.add(20, () => done.push('monk stats'));
+    expect(done).toEqual(['entered duty', 'monk stats']);
+    expect(line.waitingFor).toBeNull();
+  });
 });
