@@ -1,53 +1,57 @@
-import { bestFor, bestSet } from './best';
+import { bestSet } from './best';
 import { damageMultiplier, supportsLevel } from './formulas';
-import { labelOf, type Piece, statsOf } from './items';
-import { addStats, type GearStats, NO_STATS } from './stats';
-import { type GearSnapshot, slotOf, type Swap, type WornSlot } from './tracker';
+import { labelOf, type Piece, type Slot, statsOf } from './items';
+import { addStats, type GearStats } from './stats';
+import type { GearSnapshot } from './tracker';
+
+export interface StatRow {
+  name: string;
+  yours: number;
+  best: number;
+}
+
+export interface PieceRow {
+  slot: Slot;
+  name: string;
+  worn: boolean | null;
+  gain: string;
+}
 
 export interface GearView {
   value: string;
   detail: string;
   note: string;
-  swap: { text: string; worse: boolean } | null;
-  gaps: string[];
+  stats: StatRow[];
+  pieces: PieceRow[];
 }
 
 const MONK = 20;
-const PIECE_COUNT = 11;
-const MAX_GAPS = 3;
 const WORTH_SHOWING_PCT = 0.05;
+const STAT_NAMES = [
+  ['main', 'Strength'], ['directHit', 'Direct hit'], ['criticalHit', 'Critical hit'],
+  ['determination', 'Determination'], ['skillSpeed', 'Skill speed'],
+] as const;
 
-const message = (detail: string): GearView => ({ value: '—', detail, note: '', swap: null, gaps: [] });
+const message = (detail: string): GearView => ({ value: '—', detail, note: '', stats: [], pieces: [] });
 
-function swapText({ from, to, inferred }: Swap, stats: GearStats, level: number) {
-  const before = addStats(stats, statsOf(from), statsOf(to));
-  const pct = (damageMultiplier(stats, level) / damageMultiplier(before, level) - 1) * 100;
-  const worse = pct <= -WORTH_SHOWING_PCT;
-  const verdict = Math.abs(pct) < WORTH_SHOWING_PCT ? 'same as' : `${Math.abs(pct).toFixed(1)}% ${worse ? 'worse' : 'better'} than`;
-  return { text: `${labelOf(to)}: ${verdict} ${labelOf(from)}${inferred ? ' (worked out from stats)' : ''}`, worse };
-}
-
-function gapTexts(snapshot: GearSnapshot, stats: GearStats): string[] {
-  const { level, slots } = snapshot;
-  return (Object.entries(slots) as [WornSlot, Piece][])
-    .map(([worn, piece]) => {
-      const slot = slotOf(worn);
-      const others = addStats(stats, NO_STATS, statsOf(piece));
-      const otherRing = worn === 'ring1' ? slots.ring2 : worn === 'ring2' ? slots.ring1 : undefined;
-      const best = bestFor(slot, level, others, otherRing);
-      const pct = (damageMultiplier(addStats(others, statsOf(best)), level) / damageMultiplier(stats, level) - 1) * 100;
-      return { text: `${slot}: ${labelOf(best)} +${pct.toFixed(1)}%`, pct };
-    })
-    .filter(({ pct }) => pct >= WORTH_SHOWING_PCT)
-    .sort((a, b) => b.pct - a.pct)
-    .slice(0, MAX_GAPS)
-    .map(({ text }) => text);
+function pieceRow(best: Piece, { slots, level }: GearSnapshot, stats: GearStats): PieceRow {
+  const { slot } = best.item;
+  const row = { slot, name: labelOf(best), gain: '' };
+  if (slot === 'ring') {
+    const matches = [slots.ring1, slots.ring2].some((ring) => ring?.item === best.item);
+    return { ...row, worn: matches || null };
+  }
+  const current = slots[slot];
+  if (!current) return { ...row, worn: null };
+  if (current.item === best.item && current.hq === best.hq) return { ...row, worn: true };
+  const upgraded = addStats(stats, statsOf(best), statsOf(current));
+  const pct = (damageMultiplier(upgraded, level) / damageMultiplier(stats, level) - 1) * 100;
+  return { ...row, worn: false, gain: pct >= WORTH_SHOWING_PCT ? `+${pct.toFixed(1)}%` : '' };
 }
 
 function noteText({ synced, level, slots }: GearSnapshot): string {
   if (synced) return `synced: showing your level ${level} gear`;
-  if (!slots.weapon) return 'weapon not seen yet, assuming the best: re-equip it by hand';
-  return `${Object.keys(slots).length} of ${PIECE_COUNT} pieces seen: re-equip others by hand to compare them`;
+  return slots.weapon ? '' : 'assumes the best weapon: its damage is not in your stats';
 }
 
 export function gearView(snapshot: GearSnapshot | null): GearView {
@@ -64,7 +68,7 @@ export function gearView(snapshot: GearSnapshot | null): GearView {
     value: `${pctOf(best.stats)}%`,
     detail: `of the best level ${level} gear · ${pctOf(best.meldedStats)}% with melds`,
     note: noteText(snapshot),
-    swap: snapshot.lastSwap && swapText(snapshot.lastSwap, stats, level),
-    gaps: gapTexts(snapshot, stats),
+    stats: STAT_NAMES.map(([key, name]) => ({ name, yours: stats[key], best: best.stats[key] })),
+    pieces: best.pieces.map((piece) => pieceRow(piece, snapshot, stats)),
   };
 }

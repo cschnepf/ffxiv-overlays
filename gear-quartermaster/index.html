@@ -10,19 +10,26 @@
   .value { font-size: 32px; font-weight: 600; color: #ffd166; }
   .detail { font-size: 12px; opacity: .85; }
   .note { font-size: 11px; opacity: .7; }
-  #swap, #gaps { margin-top: 4px; font-size: 12px; }
-  #swap:empty, #gaps:empty, .note:empty { display: none; }
-  .worse { color: #ff9f5b; } .better { color: #8fe388; }
+  #stats, #pieces { margin-top: 6px; font-size: 12px; }
+  #stats div { display: grid; grid-template-columns: 1fr 48px 48px; }
+  #stats span:not(:first-child) { text-align: right; }
+  #pieces div { display: grid; grid-template-columns: 52px 1fr 42px; }
+  #pieces span:first-child { opacity: .7; }
+  #pieces span:last-child { text-align: right; }
+  .head { display: grid; grid-template-columns: 1fr 48px 48px; margin-top: 6px; font-size: 11px; opacity: .7; text-align: right; }
+  .worn { color: #8fe388; } .missing { color: #ff9f5b; }
+  #stats:empty, #pieces:empty, .note:empty { display: none; }
 </style>
 <script src="https://overlayplugin.github.io/OverlayPlugin/assets/shared/common.min.js"></script>
 </head>
 <body>
 <div class="card">
-  <div class="label">Gear</div>
+  <div class="label">Gear vs best in slot</div>
   <div id="value" class="value">—</div>
   <div id="detail" class="detail"></div>
-  <div id="swap"></div>
-  <div id="gaps"></div>
+  <div class="head"><span></span><span>you</span><span>BiS</span></div>
+  <div id="stats"></div>
+  <div id="pieces"></div>
   <div id="note" class="note"></div>
 </div>
 <script src="dist/quartermaster.js"></script>

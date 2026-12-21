@@ -21,18 +21,25 @@ function load() {
 const tracker = new GearTracker(load());
 const $ = (id: string) => document.getElementById(id)!;
 
+function row(className: string, ...cells: string[]) {
+  const element = document.createElement('div');
+  element.className = className;
+  element.replaceChildren(...cells.map((text) => {
+    const cell = document.createElement('span');
+    cell.textContent = text;
+    return cell;
+  }));
+  return element;
+}
+
 function render() {
   const view = gearView(tracker.snapshot());
   $('value').textContent = view.value;
   $('detail').textContent = view.detail;
   $('note').textContent = view.note;
-  $('swap').textContent = view.swap?.text ?? '';
-  $('swap').className = view.swap?.worse ? 'worse' : 'better';
-  $('gaps').replaceChildren(...view.gaps.map((gap) => {
-    const row = document.createElement('div');
-    row.textContent = gap;
-    return row;
-  }));
+  $('stats').replaceChildren(...view.stats.map(({ name, yours, best }) => row('', name, String(yours), String(best))));
+  $('pieces').replaceChildren(...view.pieces.map(({ slot, name, worn, gain }) =>
+    row(worn ? 'worn' : worn === false ? 'missing' : '', slot, name, worn ? '✓' : gain)));
 }
 
 let playerId: number | null = null;
