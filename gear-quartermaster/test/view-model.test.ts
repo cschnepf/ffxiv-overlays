@@ -73,7 +73,13 @@ describe('gearView', () => {
   it('hides upgrades under 1% and says what they add together', () => {
     const { pieces, hidden } = gearView(snapshot({ slots: { weapon: jamadhars } }));
     expect(pieces.map((row) => row.slot)).toEqual(['weapon', 'head', 'body', 'hands', 'wrists']);
-    expect(hidden).toMatch(/^6 upgrades under 1% hidden \(\+\d\.\d% together\)$/);
+    expect(hidden).toMatch(/^6 upgrades under 1% hidden \(~\+\d\.\d% together\)$/);
+  });
+
+  it('never hides a weapon upgrade before seeing your weapon', () => {
+    const { pieces, hidden } = gearView(snapshot());
+    expect(pieces[0]!.slot).toBe('weapon');
+    expect(hidden).toMatch(/^6 upgrades under 1% hidden \(~\+\d\.\d% together\)$/);
   });
 
   it('says nothing is hidden when nothing is', () => {
