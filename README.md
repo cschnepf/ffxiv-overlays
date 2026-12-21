@@ -20,8 +20,8 @@ To ignore the first few seconds of each pull, add `?grace=3` (any number of seco
 
 Compares the gear you're wearing with the best available at your level:
 
-- Your damage as a percentage of best in slot, with and without melds
-- Which best pieces are new at your level, and where to get them: craft, market board, dungeon or vendor
+- Your damage as a percentage of best in slot, and how much melds could add
+- Which upgrades are worth getting, biggest first, and where: craft, market board, dungeon or vendor. Upgrades under 1% are hidden and totaled.
 - Your stats next to the best set's stats
 
 **Monk only for now, level 50 and up.** The percentages are estimates from stat formulas, not simulated rotations.

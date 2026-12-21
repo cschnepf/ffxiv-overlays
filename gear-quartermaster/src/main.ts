@@ -48,7 +48,6 @@ let shown = 0;
 function showPage(rows: HTMLElement[]) {
   const pager = pagers[showing];
   pager.keepWithin(rows.length);
-  $('buttons').hidden = rows.length === 0;
   $('rows').replaceChildren();
   shown = 0;
   for (const added of rows.slice(pager.start)) {
@@ -71,6 +70,8 @@ function render() {
   $('value').textContent = view.value;
   $('detail').textContent = view.detail;
   $('note').textContent = view.note;
+  $('hidden').textContent = showing === 'pieces' ? view.hidden : '';
+  $('buttons').hidden = view.stats.length === 0;
   showPage(showing === 'pieces' ? view.pieces.map(pieceElement) : view.stats.map(statElement));
 }
 
