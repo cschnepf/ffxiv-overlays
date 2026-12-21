@@ -68,7 +68,7 @@ export class GearTracker {
   private belowLevel = false;
   private pending: CharacterStats | null = null;
   private lastSwap: GearSnapshot['lastSwap'] = null;
-  private unexplained: Piece | null = null;
+  private named: { worn: WornSlot; from: Piece | undefined; to: Piece }[] = [];
   private removed: Piece | null = null;
   private settledStats: CharacterStats | null = null;
   private changedAt = -Infinity;
@@ -90,6 +90,12 @@ export class GearTracker {
     if (event.type === 'contentFinder') this.inDuty = event.inContentFinder;
     else if (event.type === 'playerStats') this.onStats(event.t, event.jobId, event.stats);
     else if (event.type === 'systemMessage') this.onMessage(event.t, event.text);
+  }
+
+  setJob(jobId: number, level: number) {
+    const id = JOB_OF_CLASS[jobId] ?? jobId;
+    if (id !== this.jobId) this.switchTo(id);
+    this.setLevel(id, level);
   }
 
   setLevel(jobId: number, level: number) {
@@ -123,15 +129,18 @@ export class GearTracker {
     return job;
   }
 
+  private switchTo(jobId: number) {
+    this.jobId = jobId;
+    this.lastSwap = null;
+    this.named = [];
+    this.settledStats = this.job(jobId).stats;
+    // Gear may have changed while this job, or the overlay, was away.
+    this.wholeSetChanged = true;
+  }
+
   private onStats(t: number, jobId: number, stats: PlayerStats) {
     const id = JOB_OF_CLASS[jobId] ?? jobId;
-    if (id !== this.jobId) {
-      this.jobId = id;
-      this.lastSwap = null;
-      this.settledStats = this.job(id).stats;
-      // Gear may have changed while this job, or the overlay, was away.
-      this.wholeSetChanged = true;
-    }
+    if (id !== this.jobId) this.switchTo(id);
     this.changedAt = t;
     this.pending = this.inDuty ? null : toStats(stats);
   }
@@ -157,17 +166,26 @@ export class GearTracker {
     // Synced stats say nothing about the gear, so keep the question open until the duty ends.
     if (this.inDuty || this.belowLevel) return;
     if (job.stats && job.level !== null && this.settledStats && !sameGear(job.stats, this.settledStats)) {
-      if (this.wholeSetChanged) this.explainSetChange(job.slots, job.level, this.settledStats, job.stats);
-      else if (this.unexplained) this.explainRemoval(this.unexplained, job.level, this.settledStats, job.stats);
+      this.explain(job.slots, job.level, this.settledStats, job.stats);
     }
     this.settledStats = job.stats;
     this.wholeSetChanged = false;
-    this.unexplained = null;
+    this.named = [];
   }
 
-  private explainRemoval(to: Piece, level: number, before: CharacterStats, after: CharacterStats) {
-    const from = onlyOne(qualities(to.item.slot, level).filter((piece) => explains(piece, to, before, after)));
-    if (from) this.lastSwap = { from, to, inferred: true };
+  private explain(slots: Slots, level: number, before: CharacterStats, after: CharacterStats) {
+    const [swap] = this.named;
+    if (!swap) {
+      if (this.wholeSetChanged) this.explainSetChange(slots, level, before, after);
+      return;
+    }
+    const candidates = swap.from ? [swap.from] : qualities(swap.to.item.slot, level);
+    const from = this.named.length === 1 ? onlyOne(candidates.filter((piece) => explains(piece, swap.to, before, after))) : null;
+    if (from) this.lastSwap = { from, to: swap.to, inferred: !swap.from };
+    else if (this.wholeSetChanged) {
+      const seen = new Set(this.named.map(({ worn }) => worn));
+      for (const worn of Object.keys(slots) as WornSlot[]) if (!seen.has(worn)) delete slots[worn];
+    }
   }
 
   private explainSetChange(slots: Slots, level: number, before: CharacterStats, after: CharacterStats) {
@@ -193,16 +211,14 @@ export class GearTracker {
     const item = findItem(name);
     const removed = this.removed;
     this.removed = null;
-    this.unexplained = null;
     this.lastSwap = null;
     if (this.jobId === null || !item) return;
     const { slots } = this.job(this.jobId);
     const to = { item, hq };
     const from = removed?.item.slot === item.slot ? removed : item.slot === 'ring' ? undefined : slots[item.slot];
-    if (item.slot !== 'ring') slots[item.slot] = to;
-    else if (slots.ring1 && !slots.ring2) slots.ring2 = to;
-    else slots.ring1 = to;
+    const worn: WornSlot = item.slot !== 'ring' ? item.slot : slots.ring1 && !slots.ring2 ? 'ring2' : 'ring1';
+    slots[worn] = to;
+    this.named.push({ worn, from, to });
     if (from) this.lastSwap = { from, to, inferred: false };
-    else this.unexplained = to;
   }
 }

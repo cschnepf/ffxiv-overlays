@@ -37,14 +37,15 @@ function render() {
 
 let playerId: number | null = null;
 
-async function readLevel() {
+async function readMe() {
   const result = await callOverlayHandler({ call: 'getCombatants', ...(playerId !== null && { ids: [playerId] }) });
   const me = result?.combatants?.[0];
   if (!me?.Level) {
-    setTimeout(readLevel, RETRY_MS);
+    setTimeout(readMe, RETRY_MS);
     return;
   }
-  tracker.setLevel(me.Job, me.Level);
+  if (tracker.snapshot()) tracker.setLevel(me.Job, me.Level);
+  else tracker.setJob(me.Job, me.Level);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(tracker.save()));
   render();
 }
@@ -53,11 +54,12 @@ addOverlayListener('LogLine', (e) => {
   const event = parseLogLine(e.line);
   if (!event) return;
   tracker.handle(event);
-  if (event.type === 'playerStats') readLevel();
+  if (event.type === 'playerStats') readMe();
   if (event.type === 'playerStats' || event.type === 'systemMessage' || event.type === 'contentFinder') render();
 });
 addOverlayListener('ChangePrimaryPlayer', (e) => {
   playerId = e.charID;
+  readMe();
 });
 startOverlayEvents();
 setInterval(render, RENDER_MS);
