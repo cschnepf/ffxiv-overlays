@@ -51,7 +51,7 @@ function noteText({ synced, level, slots }: GearSnapshot): string {
 }
 
 export function gearView(snapshot: GearSnapshot | null): GearView {
-  if (!snapshot) return message('change gear or zone to start');
+  if (!snapshot) return message('swap a piece of gear or your job to start');
   const { jobId, level, slots } = snapshot;
   if (jobId !== MONK) return message('only MNK so far');
   if (!supportsLevel(level)) return message('level 50 and up only');

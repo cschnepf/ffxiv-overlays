@@ -11,7 +11,7 @@ const snapshot = (over: Partial<GearSnapshot> = {}): GearSnapshot => ({
 
 describe('gearView', () => {
   it('waits for stats', () => {
-    expect(gearView(null)).toMatchObject({ value: '—', detail: 'change gear or zone to start' });
+    expect(gearView(null)).toMatchObject({ value: '—', detail: 'swap a piece of gear or your job to start' });
   });
 
   it('says when a job or level is not covered', () => {
