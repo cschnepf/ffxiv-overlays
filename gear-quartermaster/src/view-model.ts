@@ -1,8 +1,8 @@
 import { bestFor, bestSet } from './best';
 import { damageMultiplier, supportsLevel } from './formulas';
-import { labelOf, type Piece, type Slot, statsOf } from './items';
+import { labelOf, type Piece, statsOf } from './items';
 import { addStats, type GearStats, NO_STATS } from './stats';
-import type { GearSnapshot, WornSlot } from './tracker';
+import { type GearSnapshot, slotOf, type Swap, type WornSlot } from './tracker';
 
 export interface GearView {
   value: string;
@@ -18,14 +18,13 @@ const MAX_GAPS = 3;
 const WORTH_SHOWING_PCT = 0.05;
 
 const message = (detail: string): GearView => ({ value: '—', detail, note: '', swap: null, gaps: [] });
-const slotOf = (worn: WornSlot): Slot => (worn === 'ring1' || worn === 'ring2' ? 'ring' : worn);
 
-function swapText({ from, to }: { from: Piece; to: Piece }, stats: GearStats, level: number) {
+function swapText({ from, to, inferred }: Swap, stats: GearStats, level: number) {
   const before = addStats(stats, statsOf(from), statsOf(to));
   const pct = (damageMultiplier(stats, level) / damageMultiplier(before, level) - 1) * 100;
   const worse = pct <= -WORTH_SHOWING_PCT;
   const verdict = Math.abs(pct) < WORTH_SHOWING_PCT ? 'same as' : `${Math.abs(pct).toFixed(1)}% ${worse ? 'worse' : 'better'} than`;
-  return { text: `${labelOf(to)}: ${verdict} ${labelOf(from)}`, worse };
+  return { text: `${labelOf(to)}: ${verdict} ${labelOf(from)}${inferred ? ' (worked out from stats)' : ''}`, worse };
 }
 
 function gapTexts(snapshot: GearSnapshot, stats: GearStats): string[] {
@@ -48,7 +47,7 @@ function gapTexts(snapshot: GearSnapshot, stats: GearStats): string[] {
 function noteText({ synced, level, slots }: GearSnapshot): string {
   if (synced) return `synced: showing your level ${level} gear`;
   if (!slots.weapon) return 'weapon not seen yet, assuming the best: re-equip it by hand';
-  return `${Object.keys(slots).length} of ${PIECE_COUNT} pieces known`;
+  return `${Object.keys(slots).length} of ${PIECE_COUNT} pieces seen: re-equip others by hand to compare them`;
 }
 
 export function gearView(snapshot: GearSnapshot | null): GearView {

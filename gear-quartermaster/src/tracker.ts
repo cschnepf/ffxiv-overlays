@@ -1,10 +1,16 @@
 import type { LogEvent, PlayerStats } from '@ffxiv/core';
-import { findItem, type Piece, type Slot } from './items';
+import { findItem, itemsFor, type Piece, type Slot, statsOf } from './items';
 import { type GearStats, SUBSTATS } from './stats';
 
 export type WornSlot = Exclude<Slot, 'ring'> | 'ring1' | 'ring2';
 export type Slots = Partial<Record<WornSlot, Piece>>;
 export type CharacterStats = Omit<GearStats, 'weaponDamage'>;
+
+export interface Swap {
+  from: Piece;
+  to: Piece;
+  inferred: boolean;
+}
 
 export interface GearSnapshot {
   jobId: number;
@@ -12,7 +18,7 @@ export interface GearSnapshot {
   synced: boolean;
   stats: CharacterStats;
   slots: Slots;
-  lastSwap: { from: Piece; to: Piece } | null;
+  lastSwap: Swap | null;
 }
 
 interface JobGear {
@@ -31,6 +37,8 @@ const SETTLE_SEC = 3;
 const ROUNDING = 2;
 const WEAKNESS_RATIO = 0.85;
 
+export const slotOf = (worn: WornSlot): Slot => (worn === 'ring1' || worn === 'ring2' ? 'ring' : worn);
+
 const toStats = (s: PlayerStats): CharacterStats => ({
   main: s.strength, directHit: s.directHit, criticalHit: s.criticalHit, determination: s.determination, skillSpeed: s.skillSpeed,
 });
@@ -43,6 +51,16 @@ function withoutBuffs(next: CharacterStats, previous: CharacterStats | null): Ch
   return { ...next, main: isGear ? next.main : previous.main };
 }
 
+const qualities = (slot: Slot, level: number): Piece[] =>
+  itemsFor(slot, level).flatMap((item) => (item.hq ? [{ item, hq: true }, { item, hq: false }] : [{ item, hq: false }]));
+
+const explains = (from: Piece, to: Piece, before: CharacterStats, after: CharacterStats) => {
+  const [off, on] = [statsOf(from), statsOf(to)];
+  return (['main', ...SUBSTATS] as const).every((stat) => on[stat] - off[stat] === after[stat] - before[stat]);
+};
+
+const onlyOne = <T>(matches: T[]): T | null => (matches.length === 1 ? matches[0]! : null);
+
 export class GearTracker {
   private jobs = new Map<number, JobGear>();
   private jobId: number | null = null;
@@ -50,6 +68,7 @@ export class GearTracker {
   private belowLevel = false;
   private pending: CharacterStats | null = null;
   private lastSwap: GearSnapshot['lastSwap'] = null;
+  private unexplained: Piece | null = null;
   private removed: Piece | null = null;
   private settledStats: CharacterStats | null = null;
   private changedAt = -Infinity;
@@ -133,14 +152,30 @@ export class GearTracker {
   private settle() {
     if (this.jobId === null || this.changedAt === -Infinity) return;
     const job = this.job(this.jobId);
-    if (this.wholeSetChanged && job.stats && this.settledStats && !sameGear(job.stats, this.settledStats)) {
-      job.slots = {};
-      this.lastSwap = null;
+    this.removed = null;
+    this.changedAt = -Infinity;
+    // Synced stats say nothing about the gear, so keep the question open until the duty ends.
+    if (this.inDuty || this.belowLevel) return;
+    if (job.stats && job.level !== null && this.settledStats && !sameGear(job.stats, this.settledStats)) {
+      if (this.wholeSetChanged) this.explainSetChange(job.slots, job.level, this.settledStats, job.stats);
+      else if (this.unexplained) this.explainRemoval(this.unexplained, job.level, this.settledStats, job.stats);
     }
     this.settledStats = job.stats;
     this.wholeSetChanged = false;
-    this.removed = null;
-    this.changedAt = -Infinity;
+    this.unexplained = null;
+  }
+
+  private explainRemoval(to: Piece, level: number, before: CharacterStats, after: CharacterStats) {
+    const from = onlyOne(qualities(to.item.slot, level).filter((piece) => explains(piece, to, before, after)));
+    if (from) this.lastSwap = { from, to, inferred: true };
+  }
+
+  private explainSetChange(slots: Slots, level: number, before: CharacterStats, after: CharacterStats) {
+    const change = onlyOne((Object.entries(slots) as [WornSlot, Piece][]).flatMap(([worn, from]) =>
+      qualities(slotOf(worn), level).filter((to) => explains(from, to, before, after)).map((to) => ({ worn, from, to }))));
+    this.lastSwap = change && { from: change.from, to: change.to, inferred: true };
+    if (change) slots[change.worn] = change.to;
+    else for (const worn of Object.keys(slots) as WornSlot[]) delete slots[worn];
   }
 
   private unequip(name: string, hq: boolean) {
@@ -156,15 +191,18 @@ export class GearTracker {
 
   private equip(name: string, hq: boolean) {
     const item = findItem(name);
-    const from = this.removed;
+    const removed = this.removed;
     this.removed = null;
+    this.unexplained = null;
     this.lastSwap = null;
     if (this.jobId === null || !item) return;
     const { slots } = this.job(this.jobId);
     const to = { item, hq };
+    const from = removed?.item.slot === item.slot ? removed : item.slot === 'ring' ? undefined : slots[item.slot];
     if (item.slot !== 'ring') slots[item.slot] = to;
     else if (slots.ring1 && !slots.ring2) slots.ring2 = to;
     else slots.ring1 = to;
-    if (from?.item.slot === item.slot) this.lastSwap = { from, to };
+    if (from) this.lastSwap = { from, to, inferred: false };
+    else this.unexplained = to;
   }
 }
