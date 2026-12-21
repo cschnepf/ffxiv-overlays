@@ -1,5 +1,6 @@
 import { parseLogLine } from '@ffxiv/core';
 import { Pager } from './paging';
+import { IgnoreList } from './ignored';
 import { hasGear, type Item, setGear } from './items';
 import { jobIdOf, jobOf } from './jobs';
 import { Loader } from './loader';
@@ -18,18 +19,21 @@ const STORAGE_KEY = 'gear-quartermaster';
 const RETRY_MS = 3000;
 const RENDER_MS = 1000;
 const DAY_MS = 86_400_000;
+const IGNORED_KEY = 'gear-quartermaster-ignored';
 const TEXT_SIZE_KEY = 'gear-quartermaster-text-size';
 const TEXT_SIZE = { default: 15, min: 11, max: 24 };
 
-function load() {
+function load(key: string) {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    return JSON.parse(localStorage.getItem(key) ?? '{}');
   } catch {
     return {};
   }
 }
 
-const tracker = new GearTracker(load());
+const tracker = new GearTracker(load(STORAGE_KEY));
+const ignoreList = new IgnoreList(load(IGNORED_KEY));
+let showIgnored = false;
 const store = browserStore(STORAGE_KEY);
 const gear = new Loader<Item[]>({
   prefix: 'gear/1/', store, maxAgeMs: DAY_MS, parallel: 1, onChange: gearChanged,
@@ -60,7 +64,8 @@ function currentView() {
   const snapshot = tracker.snapshot();
   const status = snapshot && jobOf(snapshot.jobId) ? gear.get(String(snapshot.jobId)) : null;
   const outdatedFrom = status?.state === 'ready' ? status.outdatedFrom : undefined;
-  return gearView(snapshot, (item) => sourceText(item, sources.get(String(item.id))), outdatedFrom);
+  const ids = snapshot ? ignoreList.at(snapshot.jobId, snapshot.level) : new Set<number>();
+  return gearView(snapshot, (item) => sourceText(item, sources.get(String(item.id))), { ids, show: showIgnored }, outdatedFrom);
 }
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -73,10 +78,25 @@ function element(tag: string, className: string, ...children: (Node | string)[])
   return created;
 }
 
-function pieceElement({ count, name, source, isNew, worn, gain }: PieceRow) {
+function ignoreButton({ id, ignored }: PieceRow) {
+  const created = element('button', 'ignore', ignored ? '↩' : '✕') as HTMLButtonElement;
+  created.title = ignored ? 'Stop ignoring' : 'Ignore until the next level';
+  created.addEventListener('click', () => {
+    const snapshot = tracker.snapshot();
+    if (!snapshot) return;
+    ignoreList.toggle(snapshot.jobId, snapshot.level, id);
+    localStorage.setItem(IGNORED_KEY, JSON.stringify(ignoreList.save()));
+    render();
+  });
+  return created;
+}
+
+function pieceElement(row: PieceRow) {
+  const { count, name, source, isNew, worn, gain, ignored } = row;
   const title = element('div', 'name', count > 1 ? `${name} ×${count}` : name);
   const where = element('div', 'source', worn ? '✓ wearing it' : [isNew && 'NEW', gain, source].filter(Boolean).join(' · '));
-  return element('div', worn ? 'piece worn' : isNew ? 'piece new' : 'piece', title, where);
+  const kind = [worn ? 'worn' : isNew && 'new', ignored && 'ignored'].filter(Boolean).join(' ');
+  return element('div', `piece ${kind}`, element('div', 'about', title, where), ...(worn ? [] : [ignoreButton(row)]));
 }
 
 const statElement = ({ name, yours, best }: StatRow) =>
@@ -85,6 +105,7 @@ const statElement = ({ name, yours, best }: StatRow) =>
 const pagers = { pieces: new Pager(), stats: new Pager() };
 let showing: keyof typeof pagers = 'pieces';
 let shown = 0;
+let drawn = '';
 
 function showPage(rows: HTMLElement[]) {
   const pager = pagers[showing];
@@ -108,10 +129,14 @@ function showPage(rows: HTMLElement[]) {
 
 function render() {
   const view = currentView();
+  // Redrawing replaces the buttons, which would swallow a click in progress.
+  const looks = JSON.stringify([view, showing, pagers[showing].start, textSize, innerWidth, innerHeight]);
+  if (looks === drawn) return;
+  drawn = looks;
   $('value').textContent = view.value;
   $('detail').textContent = view.detail;
   $('note').textContent = view.note;
-  $('hidden').textContent = showing === 'pieces' ? view.hidden : '';
+  $('ignored').textContent = showing === 'pieces' ? view.ignored : '';
   $('buttons').hidden = view.stats.length === 0;
   showPage(showing === 'pieces' ? view.pieces.map(pieceElement) : view.stats.map(statElement));
 }
@@ -171,6 +196,9 @@ onClick('back', () => pagers[showing].back());
 onClick('next', () => pagers[showing].next(shown));
 onClick('switch', () => {
   showing = showing === 'pieces' ? 'stats' : 'pieces';
+});
+onClick('ignored', () => {
+  showIgnored = !showIgnored;
 });
 onClick('smaller', () => resizeText(-1));
 onClick('bigger', () => resizeText(1));

@@ -21,7 +21,7 @@ To ignore the first few seconds of each pull, add `?grace=3` (any number of seco
 Compares the gear you're wearing with the best available at your level:
 
 - Your damage as a percentage of best in slot, and how much melds could add
-- Which upgrades are worth getting, biggest first, and where: craft, market board, dungeon or vendor. Upgrades under 1% are hidden and totaled.
+- Which upgrades are worth getting, biggest first, and where: craft, market board, dungeon or vendor. Click ✕ to ignore one until that job levels up. Ignored upgrades still count in the score, and you can show them again.
 - Your stats next to the best set's stats
 
 Works for every combat job except the limited ones (Blue Mage and Beastmaster), from level 50. Healers are scored on damage. The percentages are estimates from stat formulas, not simulated rotations.

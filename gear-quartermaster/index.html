@@ -8,7 +8,10 @@
   .card { box-sizing: border-box; width: max-content; max-width: 100vw; padding: 5px 10px; background: rgba(15, 18, 24, .8); border-radius: 6px; }
   .value { font-size: 1.7rem; font-weight: 700; line-height: 1.1; color: #ffd166; }
   #detail { font-size: .93rem; }
-  .piece { margin-top: .3rem; }
+  .piece { display: flex; align-items: center; gap: 8px; margin-top: .3rem; }
+  .about { flex: 1; min-width: 0; }
+  .ignored .about { opacity: .55; }
+  .ignore { flex: none; }
   .name { font-size: 1rem; font-weight: 600; }
   .source { font-size: .9rem; }
   .new .name { color: #ffd166; }
@@ -21,8 +24,10 @@
   .page { flex: 1; min-width: 4.6rem; text-align: center; }
   button { min-width: 1.9rem; height: 1.6rem; padding: 0 .4rem; border: 1px solid #8a93a3; border-radius: 5px; background: #2b3340; color: #fff; font: 600 .87rem "Segoe UI", sans-serif; cursor: pointer; }
   button:hover { background: #45526a; }
+  #ignored { display: block; height: auto; margin-top: .2rem; padding: 0; border: 0; background: none; color: #cfd6e2; font-size: .87rem; line-height: 1.25; text-decoration: underline; }
+  #ignored:hover { color: #fff; }
   button:disabled { opacity: .35; cursor: default; }
-  [hidden], .note:empty { display: none; }
+  [hidden], .note:empty, #ignored:empty { display: none; }
 </style>
 <script src="https://overlayplugin.github.io/OverlayPlugin/assets/shared/common.min.js"></script>
 </head>
@@ -31,7 +36,7 @@
   <span id="value" class="value">—</span> <span id="detail"></span>
   <div id="note" class="note"></div>
   <div id="rows"></div>
-  <div id="hidden" class="note"></div>
+  <button id="ignored"></button>
   <div id="buttons" class="buttons" hidden>
     <button id="back" title="Previous">◀</button>
     <span id="page" class="page"></span>
