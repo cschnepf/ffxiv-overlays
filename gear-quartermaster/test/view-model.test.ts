@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bestSet } from '../src/best';
 import type { GearSnapshot } from '../src/tracker';
 import { gearView } from '../src/view-model';
-import { claws, jamadhars, piece } from './gear';
+import { jamadhars } from './gear';
 
 const snapshot = (over: Partial<GearSnapshot> = {}): GearSnapshot => ({
   jobId: 20, level: 56, synced: false, slots: {}, lastSwap: null,
@@ -24,7 +24,6 @@ describe('gearView', () => {
     const weapon = pieces.find((p) => p.item.slot === 'weapon')!;
     const view = gearView(snapshot({ stats, slots: { weapon } }));
     expect(view.value).toBe('100%');
-    expect(view.gaps).toEqual([]);
   });
 
   it('scores lower against melded gear', () => {
@@ -34,46 +33,40 @@ describe('gearView', () => {
   });
 
   it('says the weapon is assumed until it has been seen', () => {
-    expect(gearView(snapshot()).note).toBe('weapon not seen yet, assuming the best: re-equip it by hand');
-    expect(gearView(snapshot({ slots: { weapon: jamadhars } })).note).toBe('1 of 11 pieces seen: re-equip others by hand to compare them');
+    expect(gearView(snapshot()).note).toBe('assumes the best weapon: its damage is not in your stats');
+    expect(gearView(snapshot({ slots: { weapon: jamadhars } })).note).toBe('');
   });
 
   it('mentions sync', () => {
     expect(gearView(snapshot({ synced: true, slots: { weapon: jamadhars } })).note).toBe('synced: showing your level 56 gear');
   });
 
-  it('warns when a swap is a downgrade', () => {
-    const { swap } = gearView(snapshot({ slots: { weapon: jamadhars }, lastSwap: { from: claws, to: jamadhars, inferred: false } }));
-    expect(swap).toMatchObject({ worse: true });
-    expect(swap!.text).toMatch(/^Titanium Jamadhars HQ: \d\.\d% worse than Dreadwyrm Claws$/);
+  it('puts your stats next to the best set', () => {
+    const { stats } = gearView(snapshot());
+    const best = bestSet(56).stats;
+    expect(stats.map((row) => row.name)).toEqual(['Strength', 'Direct hit', 'Critical hit', 'Determination', 'Skill speed']);
+    expect(stats[0]).toEqual({ name: 'Strength', yours: 616, best: best.main });
+    expect(stats[4]).toEqual({ name: 'Skill speed', yours: 534, best: best.skillSpeed });
   });
 
-  it('confirms an upgrade', () => {
-    const { swap } = gearView(snapshot({ slots: { weapon: claws }, lastSwap: { from: jamadhars, to: claws, inferred: false } }));
-    expect(swap).toMatchObject({ worse: false });
-    expect(swap!.text).toMatch(/better than Titanium Jamadhars HQ$/);
+  it('lists the whole best set without any piece having been seen', () => {
+    const { pieces } = gearView(snapshot());
+    expect(pieces).toHaveLength(11);
+    expect(pieces.map((row) => row.slot)).toEqual(['weapon', 'head', 'body', 'hands', 'legs', 'feet', 'ears', 'neck', 'wrists', 'ring', 'ring']);
+    expect(pieces.every((row) => row.worn === null)).toBe(true);
   });
 
-  it('calls an even swap even', () => {
-    const { swap } = gearView(snapshot({ slots: { weapon: claws }, lastSwap: { from: claws, to: claws, inferred: false } }));
-    expect(swap!.text).toBe('Dreadwyrm Claws: same as Dreadwyrm Claws');
+  it('ticks a best piece you are known to wear', () => {
+    const best = bestSet(56).pieces;
+    const { pieces } = gearView(snapshot({ slots: { head: best[1]!, ring2: best[9]! } }));
+    expect(pieces[1]).toMatchObject({ worn: true, gain: '' });
+    expect(pieces[9]!.worn).toBe(true);
+    expect(pieces[2]!.worn).toBeNull();
   });
 
-  it('says when a swap was worked out from stats', () => {
-    const { swap } = gearView(snapshot({ slots: { weapon: claws }, lastSwap: { from: jamadhars, to: claws, inferred: true } }));
-    expect(swap!.text).toMatch(/Titanium Jamadhars HQ \(worked out from stats\)$/);
-  });
-
-  it('lists the biggest known gaps first, at most three', () => {
-    const { gaps } = gearView(snapshot({
-      slots: {
-        weapon: jamadhars, head: piece("the guardian's helm of striking"), body: piece("Ishgardian monastic's cyclas"),
-        ears: piece("pair of Ishgardian monastic's earrings"), ring1: piece("Woad skywarrior's ring"),
-      },
-    }));
-    expect(gaps).toHaveLength(3);
-    const gains = gaps.map((g) => Number(/\+(\d+\.\d)%/.exec(g)![1]));
-    expect(gains).toEqual([...gains].sort((a, b) => b - a));
-    expect(gaps[0]).toMatch(/^\w+: .+ \+\d\.\d%$/);
+  it('shows what the best piece adds over the one you are known to wear', () => {
+    const { pieces } = gearView(snapshot({ slots: { weapon: jamadhars } }));
+    expect(pieces[0]!.worn).toBe(false);
+    expect(pieces[0]!.gain).toMatch(/^\+\d+\.\d%$/);
   });
 });
