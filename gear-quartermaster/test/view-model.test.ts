@@ -257,6 +257,12 @@ describe('gearView', () => {
       expect(rowFor('body', { ...inFull, slots: { body: best } }).hasOthers).toBe(false);
     });
 
+    it('offers the HQ version of a normal quality piece you wear', () => {
+      const hq = open(inFull, best.item.id).others!.rows.map((row) => row.piece).find((other) => other.hq)!;
+      const wearingNormal = { ...inFull, slots: { body: piece(hq.item.name) } };
+      expect(open(wearingNormal, best.item.id).others!.rows.map((row) => row.name)).toContain(labelOf(hq));
+    });
+
     it('closes when the piece is no longer suggested', () => {
       expect(open({ ...inFull, slots: { body: best } }, best.item.id).others).toBeNull();
       expect(gearView(snapshot(inFull)).others).toBeNull();
