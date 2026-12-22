@@ -1,6 +1,7 @@
 import type { LogEvent, PlayerStats } from '@ffxiv/core';
 import { describe, expect, it } from 'vitest';
 import { JOBS } from './gear';
+import { findItem } from '../src/items';
 import { GearTracker, type SavedGear } from '../src/tracker';
 
 const LINK = '\uE0BB';
@@ -53,6 +54,59 @@ describe('GearTracker', () => {
     const snap = play([statsAt(1), ...swapWeapon(10), say(20, `${LINK}Pair of titanium jamadhars ${HQ} unequipped.`), say(20, `${LINK}Pair of mystery fists equipped.`)]).snapshot()!;
     expect(snap.slots.weapon).toBeUndefined();
     expect(snap.lastSwap).toBeNull();
+  });
+
+  describe('with gear sets from the plugin', () => {
+    const [weapon, unlisted] = [{ jobId: MNK, items: [findItem('pair of dreadwyrm claws', MNK)!.id] }, 52439];
+    const itemsWith = (rest: number) => [...weapon.items, 0, ...Array(11).fill(rest)];
+    const setsOf = (rest: number) => ({ current: 0, sets: [{ index: 0, jobId: MNK, items: itemsWith(rest) }] });
+
+    it('knows what you wear without a hand swap', () => {
+      const tracker = play([statsAt(1, { piety: 212 })]);
+      tracker.setGearSets(setsOf(unlisted));
+      const snap = tracker.snapshot()!;
+      expect(snap).toMatchObject({ gearSet: 'matched', slots: { weapon: { item: { name: 'Dreadwyrm Claws' } } } });
+      expect(snap.unlisted).toHaveLength(10);
+    });
+
+    it('says when the saved set does not match what you wear', () => {
+      const tracker = play([statsAt(1, { piety: 212, strength: 100 })]);
+      tracker.setGearSets(setsOf(unlisted));
+      expect(tracker.snapshot()).toMatchObject({ gearSet: 'outdated', slots: {}, unlisted: [] });
+    });
+
+    it('does not ask to save a set again when its weapon is not in the gear list', () => {
+      const tracker = play([statsAt(1, { piety: 212 })]);
+      tracker.setGearSets({ current: 0, sets: [{ index: 0, jobId: MNK, items: [unlisted] }] });
+      expect(tracker.snapshot()).toMatchObject({ gearSet: 'none' });
+    });
+
+    it('remembers a hand swap when another job saves its set', () => {
+      const tracker = play([statsAt(1, { piety: 212 })]);
+      const saved = setsOf(unlisted);
+      tracker.setGearSets(saved);
+      play([...swapWeapon(10), statsAt(10.5, { ...newWeaponStats, piety: 212 })], 56, tracker);
+      tracker.setGearSets({ ...saved, sets: [...saved.sets, { index: 1, jobId: JOBS.WAR, items: [1] }] });
+      expect(tracker.snapshot()!.slots.weapon).toMatchObject({ item: { name: 'Titanium Jamadhars' } });
+    });
+
+    it('stops counting a saved piece when gear that is not in the list replaces it', () => {
+      const ring = findItem('orthodox ring of slaying', MNK)!;
+      const tracker = play([statsAt(1, { piety: 212 })]);
+      const items = itemsWith(unlisted);
+      items[11] = ring.id;
+      tracker.setGearSets({ current: 0, sets: [{ index: 0, jobId: MNK, items }] });
+      expect(tracker.snapshot()!.slots.ring1).toBeDefined();
+      play([say(10, LINK + 'Orthodox ring of slaying unequipped.'), say(10, LINK + 'Ring of mystery equipped.')], 56, tracker);
+      expect(tracker.snapshot()).toMatchObject({ gearSet: 'matched' });
+      expect(tracker.snapshot()!.slots.ring1).toBeUndefined();
+    });
+
+    it('does not complain about jobs without a saved set', () => {
+      const tracker = play([statsAt(1, { piety: 212 })]);
+      tracker.setGearSets({ current: 0, sets: [] });
+      expect(tracker.snapshot()).toMatchObject({ gearSet: 'none' });
+    });
   });
 
   it('tracks two rings', () => {

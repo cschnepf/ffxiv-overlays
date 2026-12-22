@@ -1,4 +1,5 @@
 import type { LogEvent, PlayerStats } from '@ffxiv/core';
+import { type GearSets, hasKnownSet, type Swaps, wornFromSets } from './gear-sets';
 import { findItem, itemsFor, type Piece, type Slot, statsOf } from './items';
 import { isMagic, jobIdOf, jobOf } from './jobs';
 import { type GearStats, SUBSTATS } from './stats';
@@ -20,6 +21,8 @@ export interface GearSnapshot {
   stats: CharacterStats;
   slots: Slots;
   lastSwap: Swap | null;
+  gearSet: 'none' | 'matched' | 'outdated';
+  unlisted: WornSlot[];
 }
 
 interface JobGear {
@@ -78,6 +81,8 @@ export class GearTracker {
   private changedAt = -Infinity;
   private wholeSetChanged = false;
 
+  private gearSets: GearSets = { current: 0, sets: [] };
+  private swapsSinceSet: Swaps = {};
   private saved: SavedGear;
 
   constructor(saved: SavedGear = {}) {
@@ -97,6 +102,12 @@ export class GearTracker {
     this.setLevel(id, level);
   }
 
+  setGearSets(gearSets: GearSets) {
+    const own = ({ sets }: GearSets) => JSON.stringify(sets.filter((set) => set.jobId === this.jobId));
+    if (own(gearSets) !== own(this.gearSets)) this.swapsSinceSet = {};
+    this.gearSets = gearSets;
+  }
+
   setLevel(jobId: number, level: number) {
     const id = jobIdOf(jobId);
     if (id !== this.jobId) return;
@@ -112,7 +123,12 @@ export class GearTracker {
     if (this.jobId === null) return null;
     const { level, stats, slots } = this.job(this.jobId);
     if (level === null || !stats) return null;
-    return { jobId: this.jobId, level, stats, slots: { ...slots }, synced: this.inDuty || this.belowLevel, lastSwap: this.lastSwap };
+    const { jobId, lastSwap } = this;
+    const worn = wornFromSets(this.gearSets, { jobId, level, stats, slots: this.swapsSinceSet });
+    return {
+      jobId, level, stats, lastSwap, synced: this.inDuty || this.belowLevel,
+      gearSet: worn ? 'matched' : hasKnownSet(this.gearSets, jobId) ? 'outdated' : 'none', slots: worn?.slots ?? { ...slots }, unlisted: worn?.unlisted ?? [],
+    };
   }
 
   save(): SavedGear {
@@ -142,6 +158,7 @@ export class GearTracker {
 
   private switchTo(jobId: number) {
     this.jobId = jobId;
+    this.swapsSinceSet = {};
     this.lastSwap = null;
     this.named = [];
     this.settledStats = this.job(jobId).stats;
@@ -165,6 +182,7 @@ export class GearTracker {
     } else if (WHOLE_SET_LINE.test(text)) {
       this.changedAt = t;
       this.wholeSetChanged = true;
+      this.swapsSinceSet = {};
     }
   }
 
@@ -222,17 +240,24 @@ export class GearTracker {
     else if (slots.ring1?.item === item) delete slots.ring1;
   }
 
+  private slotWearing({ item }: Piece): WornSlot {
+    if (item.slot !== 'ring') return item.slot;
+    return this.snapshot()?.slots.ring2?.item === item ? 'ring2' : 'ring1';
+  }
+
   private equip(name: string, hq: boolean) {
     const item = this.find(name);
     const removed = this.removed;
     this.removed = null;
     this.lastSwap = null;
+    if (!item && removed) this.swapsSinceSet[this.slotWearing(removed)] = null;
     if (this.jobId === null || !item) return;
     const { slots } = this.job(this.jobId);
     const to = { item, hq };
     const from = removed?.item.slot === item.slot ? removed : item.slot === 'ring' ? undefined : slots[item.slot];
     const worn: WornSlot = item.slot !== 'ring' ? item.slot : slots.ring1 && !slots.ring2 ? 'ring2' : 'ring1';
     slots[worn] = to;
+    this.swapsSinceSet[worn] = to;
     this.named.push({ worn, from, to });
     if (from) this.lastSwap = { from, to, inferred: false };
   }

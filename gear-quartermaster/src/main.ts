@@ -196,7 +196,13 @@ addOverlayListener('LogLine', (e) => {
   if (event.type === 'playerStats') readMe();
   if (aboutGear) render();
 });
+addOverlayListener('GearSetsChanged', ({ current, sets }) => {
+  tracker.setGearSets({ current, sets });
+  render();
+});
 addOverlayListener('ChangePrimaryPlayer', (e) => {
+  // The game only saves a character's sets once they change gear, so the last character's would linger.
+  if (playerId !== null && playerId !== e.charID) tracker.setGearSets({ current: 0, sets: [] });
   playerId = e.charID;
   readMe();
 });

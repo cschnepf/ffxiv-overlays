@@ -61,11 +61,24 @@ const gainOver = (from: GearStats, to: GearStats, { jobId, level }: JobLevel) =>
   (damageMultiplier(to, level, jobId) / damageMultiplier(from, level, jobId) - 1) * 100;
 const signed = (pct: number) => `${pct < 0 ? '' : '+'}${pct.toFixed(1)}%`;
 
-function wornInstead(best: Piece, slots: GearSnapshot['slots']): Piece | undefined {
-  const isBest = (piece?: Piece) => piece?.item === best.item && piece.hq === best.hq;
-  if (best.item.slot === 'ring') return isBest(slots.ring1) || isBest(slots.ring2) ? best : undefined;
-  const current = slots[best.item.slot];
-  return isBest(current) ? best : current;
+const isSame = (a: Piece, b?: Piece) => a.item === b?.item && a.hq === b.hq;
+
+function wornInstead(best: Piece[], { slots, gearSet }: GearSnapshot): (Piece | undefined)[] {
+  const rings = [slots.ring1, slots.ring2];
+  const bestRings = best.filter((piece) => piece.item.slot === 'ring');
+  // The log alone never says that a ring is off, so without a gear set one ring counts for both.
+  const isWorn = (ring: Piece) => rings.some((worn, i) => {
+    if (!isSame(ring, worn)) return false;
+    if (gearSet === 'matched') rings.splice(i, 1);
+    return true;
+  });
+  const wornBest = bestRings.map(isWorn);
+  return best.map((piece) => {
+    const { slot } = piece.item;
+    if (slot !== 'ring') return isSame(piece, slots[slot]) ? piece : slots[slot];
+    if (wornBest[bestRings.indexOf(piece)]) return piece;
+    return gearSet === 'matched' ? rings.shift() : undefined;
+  });
 }
 
 function pieceRow(best: Piece, current: Piece | undefined, estimate: GearStats | undefined, stats: GearStats, at: JobLevel, ids: Set<number>): RatedRow {
@@ -107,7 +120,8 @@ function mergeSame(rows: RatedRow[]): RatedRow[] {
   const merged: RatedRow[] = [];
   for (const row of rows) {
     const last = merged.at(-1);
-    if (last?.slot === row.slot && last.name === row.name) merged[merged.length - 1] = { ...last, count: last.count + 1 };
+    const isRepeat = last?.slot === row.slot && last.name === row.name && last.worn === row.worn && last.gain === row.gain;
+    if (isRepeat) merged[merged.length - 1] = { ...last, count: last.count + 1 };
     else merged.push(row);
   }
   return merged;
@@ -115,9 +129,11 @@ function mergeSame(rows: RatedRow[]): RatedRow[] {
 
 const dayOf = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-function noteText({ synced, level }: GearSnapshot, outdatedFrom?: number): string {
+function noteText({ synced, level, gearSet }: GearSnapshot, rows: RatedRow[], outdatedFrom?: number): string {
   if (outdatedFrom !== undefined) return `can't reach xivapi: using gear list from ${dayOf(outdatedFrom)}`;
-  return synced ? `synced: showing your level ${level} gear` : '';
+  if (synced) return `synced: showing your level ${level} gear`;
+  if (gearSet === 'outdated') return 'save your gear set in game to see exact gains';
+  return gearSet === 'none' && rows.some((row) => row.worn === null && row.gain) ? 'you may already wear the ~ pieces' : '';
 }
 
 export function loadingView(jobId: number, status: Exclude<Status<unknown>, { state: 'ready' }>, now: number): GearView {
@@ -138,7 +154,7 @@ export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) =
   if (level > MAX_LEVEL) return message(`no data past level ${MAX_LEVEL} yet`);
 
   const best = bestSet(level, jobId);
-  const seen = best.pieces.map((piece) => wornInstead(piece, slots));
+  const seen = wornInstead(best.pieces, snapshot);
   const estimates = estimateWorn(snapshot, seen);
   const weapon = slots.weapon ? statsOf(slots.weapon) : estimates?.[0] ?? best.stats;
   const { weaponDamage } = weapon;
@@ -148,7 +164,7 @@ export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) =
   return {
     value: `${Math.round((damageMultiplier(stats, level, jobId) / damageMultiplier(best.stats, level, jobId)) * 100)}%`,
     detail: `of level ${level} BiS${meldText(best, snapshot)}`,
-    note: noteText(snapshot, outdatedFrom),
+    note: noteText(snapshot, rows, outdatedFrom),
     stats: statNames(job).map(([key, name]) => ({ name, yours: stats[key], best: best.stats[key] })),
     pieces: rows.filter((row) => ignored.show || !row.ignored)
       .map(({ item, gainPct, ...row }) => ({ ...row, source: row.worn ? '' : sourceOf(item) })),
