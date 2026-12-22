@@ -1,9 +1,10 @@
 import { type BestSet, bestSet, firstLevel } from './best';
 import { estimateWorn } from './estimate';
 import { damageMultiplier, MAX_LEVEL } from './formulas';
-import { type Item, labelOf, type Piece, type Slot, statsOf } from './items';
+import { bestQuality, type Item, itemsFor, labelOf, type Piece, type Slot, statsOf } from './items';
 import { isMagic, type Job, jobOf } from './jobs';
 import type { Status } from './loader';
+import { SOURCE_UNKNOWN } from './sources';
 import { addStats, type GearStats } from './stats';
 import type { GearSnapshot } from './tracker';
 
@@ -14,6 +15,8 @@ export interface StatRow {
 }
 
 export interface PieceRow {
+  // Two rings can share an id.
+  key: string;
   id: number;
   slot: Slot;
   count: number;
@@ -23,6 +26,14 @@ export interface PieceRow {
   worn: boolean | null;
   gain: string;
   ignored: boolean;
+  hasOthers: boolean;
+}
+
+export interface OtherRow {
+  piece: Piece;
+  name: string;
+  gain: string;
+  source: string;
 }
 
 export interface GearView {
@@ -32,6 +43,7 @@ export interface GearView {
   stats: StatRow[];
   pieces: PieceRow[];
   ignored: string;
+  others: { insteadOf: string; rows: OtherRow[] } | null;
 }
 
 export interface Ignored {
@@ -42,18 +54,23 @@ export interface Ignored {
 interface RatedRow extends Omit<PieceRow, 'source'> {
   item: Item;
   gainPct: number | null;
+  others: Omit<OtherRow, 'source'>[];
 }
 
 const MAIN_NAMES = { strength: 'Strength', dexterity: 'Dexterity', intelligence: 'Intelligence', mind: 'Mind' };
 const WORTH_IT_PCT = 1;
 const SLOW_MS = 5000;
+const MAX_OTHERS = 3;
+// Each one looks up its source, so don't go through a whole gear list.
+const MAX_LOOKUPS = 8;
+const SMALLEST_SHOWN_PCT = 0.05;
 
 const statNames = (job: Job): [keyof GearStats, string][] => [
   ['main', MAIN_NAMES[job.main]], ['directHit', 'Direct hit'], ['criticalHit', 'Critical hit'], ['determination', 'Determination'],
   ['speed', isMagic(job) ? 'Spell speed' : 'Skill speed'], ...(job.tank ? [['tenacity', 'Tenacity'] as [keyof GearStats, string]] : []),
 ];
 
-const message = (detail: string): GearView => ({ value: '—', detail, note: '', stats: [], pieces: [], ignored: '' });
+const message = (detail: string): GearView => ({ value: '—', detail, note: '', stats: [], pieces: [], ignored: '', others: null });
 
 type JobLevel = Pick<GearSnapshot, 'jobId' | 'level'>;
 
@@ -81,20 +98,21 @@ function wornInstead(best: Piece[], { slots, gearSet }: GearSnapshot): (Piece | 
   });
 }
 
-function pieceRow(best: Piece, current: Piece | undefined, estimate: GearStats | undefined, stats: GearStats, at: JobLevel, ids: Set<number>): RatedRow {
+function pieceRow(best: Piece, current: Piece | undefined, estimate: GearStats | undefined, stats: GearStats, at: GearSnapshot, taken: Set<string>, ids: Set<number>): Omit<RatedRow, 'key'> {
   const { id, slot, level } = best.item;
   const isNew = level === at.level && level > firstLevel(at.jobId);
-  const row = { id, ignored: ids.has(id), slot, count: 1, name: labelOf(best), item: best.item, isNew };
+  const row = { id, ignored: ids.has(id), slot, count: 1, name: labelOf(best), item: best.item, isNew, others: [], hasOthers: false };
   if (current === best) return { ...row, ignored: false, worn: true, gain: '', gainPct: null };
 
-  const gainFrom = (from: GearStats) => gainOver(stats, addStats(stats, statsOf(best), from), at);
-  if (current) {
-    const gainPct = gainFrom(statsOf(current));
-    return { ...row, worn: false, gain: signed(gainPct), gainPct };
-  }
-  if (!estimate) return { ...row, worn: null, gain: '', gainPct: null };
-  const gainPct = Math.max(0, gainFrom(estimate));
-  return { ...row, worn: null, gain: `~${signed(gainPct)}`, gainPct };
+  const from = current ? statsOf(current) : estimate;
+  if (!from) return { ...row, worn: null, gain: '', gainPct: null };
+  const gainOf = (piece: Piece) => gainOver(stats, addStats(stats, statsOf(piece), from), at);
+  const gainText = (pct: number) => (current ? signed(pct) : `~${signed(pct)}`);
+  const gainPct = current ? gainOf(best) : Math.max(0, gainOf(best));
+  const others = itemsFor(slot, at.level, at.jobId).map(bestQuality).filter((piece) => !taken.has(labelOf(piece)))
+    .map((piece) => ({ piece, pct: gainOf(piece) })).filter(({ pct }) => pct >= SMALLEST_SHOWN_PCT).sort((a, b) => b.pct - a.pct)
+    .map(({ piece, pct }) => ({ piece, name: labelOf(piece), gain: gainText(pct) }));
+  return { ...row, worn: current ? false : null, gain: gainText(gainPct), gainPct, others, hasOthers: others.length > 0 };
 }
 
 function ignoredText(rows: RatedRow[], show: boolean): string {
@@ -127,6 +145,17 @@ function mergeSame(rows: RatedRow[]): RatedRow[] {
   return merged;
 }
 
+function othersOf(row: RatedRow | undefined, sourceOf: (item: Item) => string): GearView['others'] {
+  if (!row || row.worn) return null;
+  const rows: OtherRow[] = [];
+  for (const other of row.others.slice(0, MAX_LOOKUPS)) {
+    const source = sourceOf(other.piece.item);
+    if (source !== SOURCE_UNKNOWN) rows.push({ ...other, source });
+    if (rows.length === MAX_OTHERS) break;
+  }
+  return { insteadOf: row.name, rows };
+}
+
 const dayOf = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 function noteText({ synced, level, gearSet }: GearSnapshot, rows: RatedRow[], outdatedFrom?: number): string {
@@ -145,7 +174,7 @@ export function loadingView(jobId: number, status: Exclude<Status<unknown>, { st
   return message(now - status.since < SLOW_MS ? `loading ${gear}…` : `still loading ${gear}: xivapi is slow`);
 }
 
-export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) => string, ignored: Ignored, outdatedFrom?: number): GearView {
+export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) => string, ignored: Ignored, outdatedFrom?: number, openKey?: string): GearView {
   if (!snapshot) return message('swap a piece of gear or your job to start');
   const { jobId, level, slots } = snapshot;
   const job = jobOf(jobId);
@@ -159,7 +188,8 @@ export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) =
   const weapon = slots.weapon ? statsOf(slots.weapon) : estimates?.[0] ?? best.stats;
   const { weaponDamage } = weapon;
   const stats = { ...snapshot.stats, weaponDamage };
-  const rated = best.pieces.map((piece, i) => pieceRow(piece, seen[i], estimates?.[i], stats, snapshot, ignored.ids));
+  const taken = new Set([...best.pieces, ...Object.values(slots)].map(labelOf));
+  const rated = best.pieces.map((piece, i) => ({ ...pieceRow(piece, seen[i], estimates?.[i], stats, snapshot, taken, ignored.ids), key: `${piece.item.id}/${i}` }));
   const rows = mergeSame(rated.sort(byWorth));
   return {
     value: `${Math.round((damageMultiplier(stats, level, jobId) / damageMultiplier(best.stats, level, jobId)) * 100)}%`,
@@ -167,7 +197,8 @@ export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) =
     note: noteText(snapshot, rows, outdatedFrom),
     stats: statNames(job).map(([key, name]) => ({ name, yours: stats[key], best: best.stats[key] })),
     pieces: rows.filter((row) => ignored.show || !row.ignored)
-      .map(({ item, gainPct, ...row }) => ({ ...row, source: row.worn ? '' : sourceOf(item) })),
+      .map(({ item, gainPct, others, ...row }) => ({ ...row, source: row.worn ? '' : sourceOf(item) })),
     ignored: ignoredText(rows.filter((row) => row.ignored), ignored.show),
+    others: othersOf(rows.find((row) => row.key === openKey), sourceOf),
   };
 }

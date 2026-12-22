@@ -16,6 +16,7 @@ interface GarlandDoc {
 
 const CRAFTERS: Record<number, string> = { 8: 'CRP', 9: 'BSM', 10: 'ARM', 11: 'GSM', 12: 'LTW', 13: 'WVR', 14: 'ALC', 15: 'CUL' };
 const MAX_CURRENCIES = 2;
+export const SOURCE_UNKNOWN = 'source unknown';
 
 export function parseSource({ item, partials = [] }: GarlandDoc): Source {
   const find = (type: string, wanted: unknown) => partials.find((p) => p.type === type && String(p.id) === String(wanted))?.obj;
@@ -52,5 +53,5 @@ export function sourceText(item: Item, status: Status<Source>): string {
   if (ways.length) return ways.join(' / ');
   if (currencies) return `exchange ${currencies.slice(0, MAX_CURRENCIES).join(' / ')}`;
   if (vendor) return 'NPC shop';
-  return status.state === 'failed' ? "couldn't look up where to get it" : 'source unknown';
+  return status.state === 'failed' ? "couldn't look up where to get it" : SOURCE_UNKNOWN;
 }
