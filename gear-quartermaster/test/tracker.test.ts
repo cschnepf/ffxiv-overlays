@@ -206,6 +206,29 @@ describe('GearTracker', () => {
     expect(tracker.snapshot()!.synced).toBe(false);
   });
 
+  describe('in a duty that does not sync', () => {
+    const entered = [statsAt(1), duty(5, true), statsAt(6, { strength: 640 })];
+
+    it('counts gear equipped inside', () => {
+      const snap = play([...entered, ...swapWeapon(20), statsAt(20.5, newWeaponStats)]).snapshot()!;
+      expect(snap).toMatchObject({ synced: false, stats: { main: 616, determination: 303 }, slots: { weapon: { item: { name: 'Titanium Jamadhars' } } } });
+    });
+
+    it('counts a level gained inside', () => {
+      const tracker = play(entered);
+      play([statsAt(30, { determination: 361 })], 57, tracker);
+      expect(tracker.snapshot()).toMatchObject({ level: 57, stats: { determination: 361 } });
+    });
+
+    it('checks again for each duty and job', () => {
+      const synced = { strength: 600, directHit: 566 };
+      expect(play([...entered, duty(40, true), statsAt(41, synced)]).snapshot()).toMatchObject({ synced: true, stats: { directHit: 587 } });
+      const other = play([statsAt(0, {}, 32), ...entered]);
+      play([statsAt(30, synced, 32)], 56, other);
+      expect(other.snapshot()).toMatchObject({ jobId: 32, synced: true, stats: { directHit: 587 } });
+    });
+  });
+
   it('treats a level below the highest seen as synced', () => {
     const tracker = play([statsAt(1)]);
     tracker.handle(statsAt(5, { strength: 300, directHit: 400 }));
