@@ -21,6 +21,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test act-plugin/test
       - name: Assemble site
         run: |
           cp -r site _site

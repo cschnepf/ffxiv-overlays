@@ -28,9 +28,9 @@ Compares the gear you're wearing with the best available at your level:
 - Which upgrades are worth getting, biggest first, and where: craft, market board, dungeon or vendor. Click ✕ to ignore one until that job levels up. Ignored upgrades still count in the score, and you can show them again.
 - Your stats next to the best set's stats
 
-Works for every combat job except the limited ones (Blue Mage and Beastmaster), from level 50. Healers are scored on damage. The percentages are estimates from stat formulas, not simulated rotations. A `~` means the log hasn't named the piece you're wearing in that slot, so the gain is estimated from your total stats.
+Works for every combat job except the limited ones (Blue Mage and Beastmaster), from level 50. Healers are scored on damage. The percentages are estimates from stat formulas, not simulated rotations. A `~` means the overlay has no stats for the piece you're wearing in that slot, so the gain is estimated from your total stats.
 
-The game doesn't tell overlays exactly what you're wearing. The overlay reads your stats when you change gear or jobs, and learns individual pieces as you equip them. If it shows nothing yet, swap one piece of gear or your job.
+The game doesn't tell overlays exactly what you're wearing. On its own, the overlay reads your stats when you change gear or jobs, and learns individual pieces as you equip them. If it shows nothing yet, swap one piece of gear or your job. For exact gear, add the [Gear Sets plugin](#gear-sets-plugin-optional).
 
 ## Install
 
@@ -39,11 +39,25 @@ The game doesn't tell overlays exactly what you're wearing. The overlay reads yo
 3. Paste one of the addresses above into **URL**.
 4. For Gear Quartermaster, turn off **click-through** so its buttons work.
 
+## Gear Sets plugin (optional)
+
+A small ACT plugin that tells Gear Quartermaster which pieces you wear, from the gear sets you saved in game. Without it, the overlay can suggest a piece you already have.
+
+There's no download yet, so you build it yourself. You need Windows, ACT with OverlayPlugin installed, and the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) or newer.
+
+1. Run `dotnet build act-plugin/src -c Release`.
+2. In ACT, open **Plugins → Plugin Listing**, browse to `act-plugin/src/bin/Release/GearSetsPlugin.dll` and click **Add/Enable Plugin**.
+3. Make sure it's listed below OverlayPlugin, then restart ACT.
+
+Save your gear set in game after changing gear. If the saved set doesn't fit your stats, the overlay says so and goes back to estimating.
+
+If ACT or OverlayPlugin is somewhere unusual, add `-p:ActFolder="..."` or `-p:OverlayPluginLibs="..."` to the build.
+
 ## Before you use it
 
 Square Enix's terms prohibit third-party tools, ACT and its overlays included. Use them at your own risk, and don't bring up parses in game.
 
-These overlays only read what ACT already provides. They don't touch the game client, and they don't upload your character, stats or gear. Gear Quartermaster does download item data from XIVAPI and Garland Tools, so those sites see your IP address and which job's gear and which items it looked up. Settings and your last-read gear are saved in the overlay's own browser storage.
+The overlays only read what ACT already provides. The optional plugin also reads one file, the `GEARSET.DAT` the game saves in your Documents folder, and never writes to it. Nothing here touches the game client or uploads your character, stats or gear. Gear Quartermaster does download item data from XIVAPI and Garland Tools, so those sites see your IP address and which job's gear and which items it looked up. Settings and your last-read gear are saved in the overlay's own browser storage.
 
 ## How it works
 
@@ -51,7 +65,7 @@ ACT reads the game's network traffic and writes it out as log lines. OverlayPlug
 
 ### Gear Quartermaster
 
-1. **What you're wearing.** The game logs your total stats when you change gear or jobs, and names a piece when you equip it by hand. The overlay combines the two. Gear sets don't name their pieces, so it keeps what it knew only if the stats still add up.
+1. **What you're wearing.** The game logs your total stats when you change gear or jobs, and names a piece when you equip it by hand. The overlay combines the two. The log doesn't name the pieces of a gear set, so it keeps what it knew only if the stats still add up. With the plugin, it takes the pieces from your saved set, adds anything you swapped by hand since, and uses the result only if it adds up to your stats. The plugin sends item, job and set numbers, never your character or set names.
 2. **What's available.** The first time you play a job, it downloads that job's gear from XIVAPI, which takes a few seconds. That covers what you'd wear from character level 50 up, and it only suggests pieces your level can equip. It looks up where to get the pieces it shows on Garland Tools.
 3. **What's best.** For each slot it picks the piece that gives the most damage with the rest of the set, and repeats until nothing changes. Damage comes from the community's stat formulas.
 
@@ -69,13 +83,14 @@ New gear appears once XIVAPI has it. A level cap increase also needs new numbers
 
 ## Development
 
-Needs Node 24.
+Needs Node 24, and the .NET 8 SDK for the plugin's tests.
 
 ```bash
 npm ci
 npm test
 npm run typecheck
 npm run build
+dotnet test act-plugin/test
 ```
 
 After a build, point OverlayPlugin at `dps-coach/index.html` or `gear-quartermaster/index.html` on your disk.
@@ -83,6 +98,7 @@ After a build, point OverlayPlugin at `dps-coach/index.html` or `gear-quartermas
 | Folder | Contents |
 |---|---|
 | `dps-coach/`, `gear-quartermaster/` | One overlay each |
+| `act-plugin/` | The Gear Sets plugin. The tests run anywhere; building the plugin needs ACT |
 | `packages/core/` | Log parsing used by the overlays |
 | `scripts/` | Rebuild the small game tables the overlays bundle: jobs, levels, materia, cooldowns and positionals |
 | `tools/probe/` | Debug page showing what OverlayPlugin sends |
