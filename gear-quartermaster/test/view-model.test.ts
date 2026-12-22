@@ -259,7 +259,7 @@ describe('gearView', () => {
 
     it('offers the HQ version of a normal quality piece you wear', () => {
       const hq = open(inFull, best.item.id).others!.rows.map((row) => row.piece).find((other) => other.hq)!;
-      const wearingNormal = { ...inFull, slots: { body: piece(hq.item.name) } };
+      const wearingNormal = { ...inFull, slots: { body: { item: hq.item, hq: false } } };
       expect(open(wearingNormal, best.item.id).others!.rows.map((row) => row.name)).toContain(labelOf(hq));
     });
 
