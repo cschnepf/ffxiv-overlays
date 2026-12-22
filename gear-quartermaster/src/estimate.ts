@@ -2,7 +2,7 @@ import { bestSet, firstLevel } from './best';
 import { baseStats } from './formulas';
 import { unexplained } from './gear-sets';
 import { type Piece, statsOf } from './items';
-import { addStats, type GearStats, NO_STATS } from './stats';
+import { addStats, type GearStats, NO_STATS, SUBSTATS } from './stats';
 import { type GearSnapshot, slotOf } from './tracker';
 
 const between = (low: GearStats, high: GearStats, share: number): GearStats => {
@@ -13,11 +13,16 @@ const between = (low: GearStats, high: GearStats, share: number): GearStats => {
 
 function shareLeftOver(snapshot: GearSnapshot): GearStats[] {
   const { jobId, level, slots, unlisted } = snapshot;
+  const { pieces } = bestSet(level, jobId);
+  const most = unlisted.reduce((sum, worn) => addStats(sum, statsOf(pieces.find(({ item }) => item.slot === slotOf(worn))!)), NO_STATS);
   const left = unexplained(snapshot, slots);
-  const share = { ...NO_STATS };
-  for (const key of Object.keys(share) as (keyof GearStats)[]) share[key] = Math.max(0, left[key]) / unlisted.length;
+  const substatsOf = (stats: GearStats) => SUBSTATS.reduce((sum, stat) => sum + Math.max(0, stats[stat]), 0);
+  // Melds and food on the other pieces are left over too, so give these slots no more than the best pieces have.
+  const kept = Math.min(1, substatsOf(most) / Math.max(1, substatsOf(left)));
+  const share = { ...NO_STATS, main: Math.min(most.main, Math.max(0, left.main)) / unlisted.length };
+  for (const stat of SUBSTATS) share[stat] = (Math.max(0, left[stat]) * kept) / unlisted.length;
   const isUnlisted = ({ item }: Piece) => unlisted.some((worn) => slotOf(worn) === item.slot);
-  return bestSet(level, jobId).pieces.map((piece) => (isUnlisted(piece) ? share : NO_STATS));
+  return pieces.map((piece) => (isUnlisted(piece) ? share : NO_STATS));
 }
 
 // The log rarely names what you wear, but your totals show how far behind it is:

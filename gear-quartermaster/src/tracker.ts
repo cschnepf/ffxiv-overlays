@@ -1,5 +1,5 @@
 import type { LogEvent, PlayerStats } from '@ffxiv/core';
-import { type GearSets, wornFromSets } from './gear-sets';
+import { type GearSets, hasKnownSet, type Swaps, wornFromSets } from './gear-sets';
 import { findItem, itemsFor, type Piece, type Slot, statsOf } from './items';
 import { isMagic, jobIdOf, jobOf } from './jobs';
 import { type GearStats, SUBSTATS } from './stats';
@@ -82,7 +82,7 @@ export class GearTracker {
   private wholeSetChanged = false;
 
   private gearSets: GearSets = { current: 0, sets: [] };
-  private swapsSinceSet: Slots = {};
+  private swapsSinceSet: Swaps = {};
   private saved: SavedGear;
 
   constructor(saved: SavedGear = {}) {
@@ -103,10 +103,9 @@ export class GearTracker {
   }
 
   setGearSets(gearSets: GearSets) {
-    // The game also saves the file when nothing in it changed.
-    if (JSON.stringify(gearSets) === JSON.stringify(this.gearSets)) return;
+    const own = ({ sets }: GearSets) => JSON.stringify(sets.filter((set) => set.jobId === this.jobId));
+    if (own(gearSets) !== own(this.gearSets)) this.swapsSinceSet = {};
     this.gearSets = gearSets;
-    this.swapsSinceSet = {};
   }
 
   setLevel(jobId: number, level: number) {
@@ -126,10 +125,9 @@ export class GearTracker {
     if (level === null || !stats) return null;
     const { jobId, lastSwap } = this;
     const worn = wornFromSets(this.gearSets, { jobId, level, stats, slots: this.swapsSinceSet });
-    const hasSet = this.gearSets.sets.some((set) => set.jobId === jobId);
     return {
       jobId, level, stats, lastSwap, synced: this.inDuty || this.belowLevel,
-      gearSet: worn ? 'matched' : hasSet ? 'outdated' : 'none', slots: worn?.slots ?? { ...slots }, unlisted: worn?.unlisted ?? [],
+      gearSet: worn ? 'matched' : hasKnownSet(this.gearSets, jobId) ? 'outdated' : 'none', slots: worn?.slots ?? { ...slots }, unlisted: worn?.unlisted ?? [],
     };
   }
 
@@ -242,11 +240,17 @@ export class GearTracker {
     else if (slots.ring1?.item === item) delete slots.ring1;
   }
 
+  private slotWearing({ item }: Piece): WornSlot {
+    if (item.slot !== 'ring') return item.slot;
+    return this.snapshot()?.slots.ring2?.item === item ? 'ring2' : 'ring1';
+  }
+
   private equip(name: string, hq: boolean) {
     const item = this.find(name);
     const removed = this.removed;
     this.removed = null;
     this.lastSwap = null;
+    if (!item && removed) this.swapsSinceSet[this.slotWearing(removed)] = null;
     if (this.jobId === null || !item) return;
     const { slots } = this.job(this.jobId);
     const to = { item, hq };
