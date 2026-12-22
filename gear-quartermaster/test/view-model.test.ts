@@ -238,6 +238,9 @@ describe('gearView', () => {
       expect(view.note).toBe('');
       expect(view.pieces[0]).toMatchObject({ slot: 'ears', id: ears!.item.id, worn: null, gain: expect.stringMatching(/^~\+[1-9]?\d\.\d%$/) });
       expect(view.pieces[0]!.gain).not.toBe('~+0.0%');
+      const melded = { ...stats, main: stats.main - 10, criticalHit: stats.criticalHit + 200, determination: stats.determination + 200 };
+      const other = gearView(snapshot({ ...matched, slots, unlisted: ['ears'], stats: melded })).pieces[0]!;
+      expect(other).toMatchObject({ slot: 'ears', gain: expect.not.stringMatching('~\\+0.0%') });
     });
   });
 

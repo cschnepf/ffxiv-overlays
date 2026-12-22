@@ -75,6 +75,33 @@ describe('GearTracker', () => {
       expect(tracker.snapshot()).toMatchObject({ gearSet: 'outdated', slots: {}, unlisted: [] });
     });
 
+    it('does not ask to save a set again when its weapon is not in the gear list', () => {
+      const tracker = play([statsAt(1, { piety: 212 })]);
+      tracker.setGearSets({ current: 0, sets: [{ index: 0, jobId: MNK, items: [unlisted] }] });
+      expect(tracker.snapshot()).toMatchObject({ gearSet: 'none' });
+    });
+
+    it('remembers a hand swap when another job saves its set', () => {
+      const tracker = play([statsAt(1, { piety: 212 })]);
+      const saved = setsOf(unlisted);
+      tracker.setGearSets(saved);
+      play([...swapWeapon(10), statsAt(10.5, { ...newWeaponStats, piety: 212 })], 56, tracker);
+      tracker.setGearSets({ ...saved, sets: [...saved.sets, { index: 1, jobId: JOBS.WAR, items: [1] }] });
+      expect(tracker.snapshot()!.slots.weapon).toMatchObject({ item: { name: 'Titanium Jamadhars' } });
+    });
+
+    it('stops counting a saved piece when gear that is not in the list replaces it', () => {
+      const ring = findItem('orthodox ring of slaying', MNK)!;
+      const tracker = play([statsAt(1, { piety: 212 })]);
+      const items = itemsWith(unlisted);
+      items[11] = ring.id;
+      tracker.setGearSets({ current: 0, sets: [{ index: 0, jobId: MNK, items }] });
+      expect(tracker.snapshot()!.slots.ring1).toBeDefined();
+      play([say(10, LINK + 'Orthodox ring of slaying unequipped.'), say(10, LINK + 'Ring of mystery equipped.')], 56, tracker);
+      expect(tracker.snapshot()).toMatchObject({ gearSet: 'matched' });
+      expect(tracker.snapshot()!.slots.ring1).toBeUndefined();
+    });
+
     it('does not complain about jobs without a saved set', () => {
       const tracker = play([statsAt(1, { piety: 212 })]);
       tracker.setGearSets({ current: 0, sets: [] });
