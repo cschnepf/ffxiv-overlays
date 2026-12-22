@@ -4,7 +4,7 @@ import { statsOf } from '../src/items';
 import { addStats } from '../src/stats';
 import type { GearSnapshot } from '../src/tracker';
 import { gearView as viewWith, loadingView } from '../src/view-model';
-import { MAX_LEVEL } from '../src/formulas';
+import { baseStats, MAX_LEVEL } from '../src/formulas';
 import { JOBS, jamadhars } from './gear';
 
 const { MNK, WAR, BLM, RPR } = JOBS;
@@ -100,7 +100,8 @@ describe('gearView', () => {
     const { pieces } = gearView(snapshot({ level: 50 }));
     expect(pieces.reduce((count, row) => count + row.count, 0)).toBe(11);
     expect(pieces.every((row) => row.worn === null && row.source !== '')).toBe(true);
-    expect(rowFor('body')).toMatchObject({ name: 'Orthodox Tunic of Striking', source: 'The Aery (55)', gain: '' });
+    expect(rowFor('body', { level: 50 }).gain).toBe('');
+    expect(rowFor('body')).toMatchObject({ name: 'Orthodox Tunic of Striking', source: 'The Aery (55)' });
   });
 
   it('shows two of the same ring as one row', () => {
@@ -191,9 +192,11 @@ describe('gearView', () => {
   });
 
   it('counts an unseen weapon as far behind as the rest of your gear', () => {
-    const { stats, pieces } = bestSet(53, MNK);
-    const weapon = pieces.find((p) => p.item.slot === 'weapon')!;
-    const behind = snapshot({ level: 57, stats });
+    const [old, best] = [bestSet(56, WAR), bestSet(90, WAR)];
+    expect(old.stats.weaponDamage).toBeLessThan(best.stats.weaponDamage);
+    const gear = addStats(old.stats, baseStats(90, WAR), baseStats(56, WAR));
+    const behind = snapshot({ jobId: WAR, level: 90, stats: gear });
+    const weapon = old.pieces[0]!;
     expect(gearView(behind).value).toBe(gearView({ ...behind, slots: { weapon } }).value);
   });
 

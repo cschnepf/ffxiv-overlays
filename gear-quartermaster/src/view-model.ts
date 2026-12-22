@@ -1,4 +1,5 @@
 import { type BestSet, bestSet, firstLevel } from './best';
+import { estimateWorn } from './estimate';
 import { damageMultiplier, MAX_LEVEL } from './formulas';
 import { type Item, labelOf, type Piece, type Slot, statsOf } from './items';
 import { isMagic, type Job, jobOf } from './jobs';
@@ -60,27 +61,26 @@ const gainOver = (from: GearStats, to: GearStats, { jobId, level }: JobLevel) =>
   (damageMultiplier(to, level, jobId) / damageMultiplier(from, level, jobId) - 1) * 100;
 const signed = (pct: number) => `${pct < 0 ? '' : '+'}${pct.toFixed(1)}%`;
 
-function pieceGain(from: Piece, to: Piece, stats: GearStats, at: JobLevel): number {
-  return gainOver(stats, addStats(stats, statsOf(to), statsOf(from)), at);
+function wornInstead(best: Piece, slots: GearSnapshot['slots']): Piece | undefined {
+  const isBest = (piece?: Piece) => piece?.item === best.item && piece.hq === best.hq;
+  if (best.item.slot === 'ring') return isBest(slots.ring1) || isBest(slots.ring2) ? best : undefined;
+  const current = slots[best.item.slot];
+  return isBest(current) ? best : current;
 }
 
-function pieceRow(best: Piece, index: number, snapshot: GearSnapshot, stats: GearStats, ids: Set<number>): RatedRow {
-  const { slots, level, jobId } = snapshot;
-  const { slot } = best.item;
-  const isNew = best.item.level === level && level > firstLevel(jobId);
-  const row = { id: best.item.id, ignored: ids.has(best.item.id), slot, count: 1, name: labelOf(best), item: best.item, isNew };
-  const isBest = (piece?: Piece) => piece?.item === best.item && piece.hq === best.hq;
-  if (slot === 'ring' ? isBest(slots.ring1) || isBest(slots.ring2) : isBest(slots[slot])) {
-    return { ...row, ignored: false, worn: true, gain: '', gainPct: null };
-  }
+function pieceRow(best: Piece, current: Piece | undefined, estimate: GearStats | undefined, stats: GearStats, at: JobLevel, ids: Set<number>): RatedRow {
+  const { id, slot, level } = best.item;
+  const isNew = level === at.level && level > firstLevel(at.jobId);
+  const row = { id, ignored: ids.has(id), slot, count: 1, name: labelOf(best), item: best.item, isNew };
+  if (current === best) return { ...row, ignored: false, worn: true, gain: '', gainPct: null };
 
-  const current = slot === 'ring' ? undefined : slots[slot];
+  const gainFrom = (from: GearStats) => gainOver(stats, addStats(stats, statsOf(best), from), at);
   if (current) {
-    const gainPct = pieceGain(current, best, stats, snapshot);
+    const gainPct = gainFrom(statsOf(current));
     return { ...row, worn: false, gain: signed(gainPct), gainPct };
   }
-  if (!isNew) return { ...row, worn: null, gain: '', gainPct: null };
-  const gainPct = pieceGain(bestSet(level - 1, jobId).pieces[index]!, best, stats, snapshot);
+  if (!estimate) return { ...row, worn: null, gain: '', gainPct: null };
+  const gainPct = Math.max(0, gainFrom(estimate));
   return { ...row, worn: null, gain: `~${signed(gainPct)}`, gainPct };
 }
 
@@ -118,7 +118,7 @@ const dayOf = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 
 function noteText({ synced, level, slots }: GearSnapshot, outdatedFrom?: number): string {
   if (outdatedFrom !== undefined) return `can't reach xivapi: using gear list from ${dayOf(outdatedFrom)}`;
   if (synced) return `synced: showing your level ${level} gear`;
-  return slots.weapon ? '' : 'weapon not seen yet: assuming the best';
+  return slots.weapon ? '' : 'weapon not seen yet: estimating it';
 }
 
 export function loadingView(jobId: number, status: Exclude<Status<unknown>, { state: 'ready' }>, now: number): GearView {
@@ -139,9 +139,12 @@ export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) =
   if (level > MAX_LEVEL) return message(`no data past level ${MAX_LEVEL} yet`);
 
   const best = bestSet(level, jobId);
-  const weaponDamage = slots.weapon ? statsOf(slots.weapon).weaponDamage : best.stats.weaponDamage;
+  const seen = best.pieces.map((piece) => wornInstead(piece, slots));
+  const estimates = estimateWorn(snapshot, seen);
+  const weapon = slots.weapon ? statsOf(slots.weapon) : estimates?.[0] ?? best.stats;
+  const { weaponDamage } = weapon;
   const stats = { ...snapshot.stats, weaponDamage };
-  const rated = best.pieces.map((piece, i) => pieceRow(piece, i, snapshot, stats, ignored.ids));
+  const rated = best.pieces.map((piece, i) => pieceRow(piece, seen[i], estimates?.[i], stats, snapshot, ignored.ids));
   const rows = mergeSame(rated.sort(byWorth));
   return {
     value: `${Math.round((damageMultiplier(stats, level, jobId) / damageMultiplier(best.stats, level, jobId)) * 100)}%`,
