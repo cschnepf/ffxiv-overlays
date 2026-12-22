@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { bestSet } from '../src/best';
+import { statsOf } from '../src/items';
+import { addStats } from '../src/stats';
 import type { GearSnapshot } from '../src/tracker';
 import { gearView as viewWith, loadingView } from '../src/view-model';
 import { MAX_LEVEL } from '../src/formulas';
@@ -65,7 +67,7 @@ describe('gearView', () => {
   });
 
   it('says the weapon is assumed until it has been seen', () => {
-    expect(gearView(snapshot()).note).toBe('weapon not seen yet: assuming the best');
+    expect(gearView(snapshot()).note).toBe('weapon not seen yet: estimating it');
     expect(gearView(snapshot({ slots: { weapon: jamadhars } })).note).toBe('');
   });
 
@@ -164,6 +166,42 @@ describe('gearView', () => {
     expect(rowFor('head', { slots })).toMatchObject({ worn: true, gain: '' });
     expect(rowFor('ring', { slots }).worn).toBe(true);
     expect(rowFor('body', { slots }).worn).toBeNull();
+  });
+
+  const wearingBestOf = (level: number, at: number) => gearView(snapshot({ level: at, stats: bestSet(level, MNK).stats }));
+  const gains = (view: ReturnType<typeof gearView>) => view.pieces.map((row) => parseFloat(row.gain.replace('~', '')) * row.count);
+  const total = (view: ReturnType<typeof gearView>) => gains(view).reduce((sum, gain) => sum + gain, 0);
+
+  it('estimates every upgrade over pieces it has not seen, new or not', () => {
+    const { pieces } = wearingBestOf(53, 57);
+    expect(pieces.some((row) => !row.isNew)).toBe(true);
+    expect(pieces.every((row) => /^~\+\d+\.\d%$/.test(row.gain))).toBe(true);
+  });
+
+  it('estimates bigger upgrades the further behind your stats are', () => {
+    expect(total(wearingBestOf(53, 57))).toBeGreaterThan(total(wearingBestOf(55, 57)));
+    expect(total(wearingBestOf(57, 57))).toBe(0);
+  });
+
+  it('estimates between two levels when your stats are between them', () => {
+    const [low, high] = [bestSet(55, MNK).stats, bestSet(56, MNK).stats];
+    const between = gearView(snapshot({ stats: { ...low, main: Math.round((low.main + high.main) / 2) } }));
+    expect(total(between)).toBeGreaterThan(0);
+    expect(total(between)).toBeLessThan(total(wearingBestOf(55, 56)));
+  });
+
+  it('counts an unseen weapon as far behind as the rest of your gear', () => {
+    const { stats, pieces } = bestSet(53, MNK);
+    const weapon = pieces.find((p) => p.item.slot === 'weapon')!;
+    const behind = snapshot({ level: 57, stats });
+    expect(gearView(behind).value).toBe(gearView({ ...behind, slots: { weapon } }).value);
+  });
+
+  it('does not blame unseen pieces for a weak one it has seen', () => {
+    const { stats, pieces } = bestSet(57, MNK);
+    const [old, best] = [bestSet(51, MNK).pieces[2]!, pieces[2]!];
+    const view = gearView(snapshot({ level: 57, stats: addStats(stats, statsOf(old), statsOf(best)), slots: { body: old } }));
+    expect(view.pieces.filter((row) => row.slot !== 'body').every((row) => row.gain === '~+0.0%')).toBe(true);
   });
 
   it('shows what the best piece adds over the one you are known to wear', () => {
