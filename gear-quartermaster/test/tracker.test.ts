@@ -220,6 +220,14 @@ describe('GearTracker', () => {
       expect(tracker.snapshot()).toMatchObject({ level: 57, stats: { determination: 361 } });
     });
 
+    it('leaves the party bonus out of gear equipped inside', () => {
+      const party = [statsAt(1), duty(5, true), statsAt(6, { strength: 634 })];
+      const swapped = [...party, ...swapWeapon(20), statsAt(20.5, { ...newWeaponStats, strength: 645 })];
+      expect(play(swapped).snapshot()!.stats.main).toBe(627);
+      const alone = [...party, statsAt(15), ...swapWeapon(20), statsAt(20.5, { ...newWeaponStats, strength: 627 })];
+      expect(play(alone).snapshot()!.stats.main).toBe(627);
+    });
+
     it('checks again for each duty and job', () => {
       const synced = { strength: 600, directHit: 566 };
       expect(play([...entered, duty(40, true), statsAt(41, synced)]).snapshot()).toMatchObject({ synced: true, stats: { directHit: 587 } });
