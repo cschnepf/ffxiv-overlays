@@ -210,7 +210,7 @@ describe('GearTracker', () => {
     const entered = [statsAt(1), duty(5, true), statsAt(6, { strength: 640 })];
 
     it('counts gear equipped inside', () => {
-      const snap = play([...entered, ...swapWeapon(20), statsAt(20.5, newWeaponStats)]).snapshot()!;
+      const snap = play([...entered, ...swapWeapon(20), statsAt(20.5, { ...newWeaponStats, strength: 640 })]).snapshot()!;
       expect(snap).toMatchObject({ synced: false, stats: { main: 616, determination: 303 }, slots: { weapon: { item: { name: 'Titanium Jamadhars' } } } });
     });
 
