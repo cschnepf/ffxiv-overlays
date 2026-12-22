@@ -7,7 +7,7 @@ import { Loader } from './loader';
 import { fetchSource, type Source, sourceText } from './sources';
 import { browserStore } from './store';
 import { GearTracker } from './tracker';
-import { gearView, loadingView, type PieceRow, type StatRow } from './view-model';
+import { gearView, loadingView, type OtherRow, type PieceRow, type StatRow } from './view-model';
 import { WaitingLine } from './waiting-line';
 import { fetchGear } from './xivapi';
 
@@ -34,6 +34,7 @@ function load(key: string) {
 const tracker = new GearTracker(load(STORAGE_KEY));
 const ignoreList = new IgnoreList(load(IGNORED_KEY));
 let showIgnored = false;
+let openId: number | undefined;
 const store = browserStore(STORAGE_KEY);
 const gear = new Loader<Item[]>({
   prefix: 'gear/1/', store, maxAgeMs: DAY_MS, parallel: 1, onChange: gearChanged,
@@ -65,7 +66,7 @@ function currentView() {
   const status = snapshot && jobOf(snapshot.jobId) ? gear.get(String(snapshot.jobId)) : null;
   const outdatedFrom = status?.state === 'ready' ? status.outdatedFrom : undefined;
   const ids = snapshot ? ignoreList.at(snapshot.jobId, snapshot.level) : new Set<number>();
-  return gearView(snapshot, (item) => sourceText(item, sources.get(String(item.id))), { ids, show: showIgnored }, outdatedFrom);
+  return gearView(snapshot, (item) => sourceText(item, sources.get(String(item.id))), { ids, show: showIgnored }, outdatedFrom, openId);
 }
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -91,25 +92,40 @@ function ignoreButton({ id, ignored }: PieceRow) {
   return created;
 }
 
+function othersButton({ id }: PieceRow) {
+  const created = element('button', 'more', '▾') as HTMLButtonElement;
+  created.title = 'Next best pieces';
+  created.addEventListener('click', () => {
+    openId = id;
+    pagers.others = new Pager();
+    render();
+  });
+  return created;
+}
+
+const otherElement = ({ name, gain, source }: OtherRow) =>
+  element('div', 'piece', element('div', 'about', element('div', 'name', name), element('div', 'source', element('span', 'gain', gain), ` · ${source}`)));
+
 function pieceElement(row: PieceRow) {
-  const { count, name, source, isNew, worn, gain, ignored } = row;
+  const { count, name, source, isNew, worn, gain, ignored, hasOthers } = row;
   const title = element('div', 'name', count > 1 ? `${name} ×${count}` : name);
   const facts = [isNew && 'NEW', gain && element('span', 'gain', gain), source].filter(Boolean) as (Node | string)[];
   const where = element('div', 'source', ...(worn ? ['✓ wearing it'] : facts.flatMap((fact, i) => (i > 0 ? [' · ', fact] : [fact]))));
   const kind = [worn ? 'worn' : isNew && 'new', ignored && 'ignored'].filter(Boolean).join(' ');
-  return element('div', `piece ${kind}`, element('div', 'about', title, where), ...(worn ? [] : [ignoreButton(row)]));
+  return element('div', `piece ${kind}`, element('div', 'about', title, where), ...(hasOthers ? [othersButton(row)] : []), ...(worn ? [] : [ignoreButton(row)]));
 }
 
 const statElement = ({ name, yours, best }: StatRow) =>
   element('div', 'stat', element('span', '', name), element('span', 'yours', String(yours)), element('span', 'best', `BiS ${best}`));
 
-const pagers = { pieces: new Pager(), stats: new Pager() };
-let showing: keyof typeof pagers = 'pieces';
+const pagers = { pieces: new Pager(), stats: new Pager(), others: new Pager() };
+let showing: 'pieces' | 'stats' = 'pieces';
+const page = () => (openId === undefined ? showing : 'others');
 let shown = 0;
 let drawn = '';
 
 function showPage(rows: HTMLElement[]) {
-  const pager = pagers[showing];
+  const pager = pagers[page()];
   pager.keepWithin(rows.length);
   $('rows').replaceChildren();
   $('note').hidden = false;
@@ -131,22 +147,26 @@ function showPage(rows: HTMLElement[]) {
   const onePage = !pager.canGoBack && end >= rows.length;
   $('back').hidden = onePage;
   $('next').hidden = onePage;
-  $('switch').textContent = showing === 'pieces' ? 'Stats' : 'Gear';
+  $('switch').textContent = { pieces: 'Stats', stats: 'Gear', others: 'Back' }[page()];
 }
 
 function render() {
   const view = currentView();
+  const { others } = view;
+  if (!others) openId = undefined;
   // Redrawing replaces the buttons, which would swallow a click in progress.
-  const looks = JSON.stringify([view, showing, pagers[showing].start, textSize, innerWidth, innerHeight]);
+  const looks = JSON.stringify([view, page(), pagers[page()].start, textSize, innerWidth, innerHeight]);
   if (looks === drawn) return;
   drawn = looks;
   $('value').textContent = view.value;
   $('score').style.width = view.value.endsWith('%') ? view.value : '0';
   $('detail').textContent = view.detail;
-  $('note').textContent = view.note;
-  $('ignored').textContent = showing === 'pieces' ? view.ignored : '';
+  const instead = others && (others.rows.length > 0 ? `instead of ${others.insteadOf}:` : `nothing else to get instead of ${others.insteadOf}`);
+  $('note').textContent = instead ?? view.note;
+  $('ignored').textContent = page() === 'pieces' ? view.ignored : '';
   $('buttons').hidden = view.stats.length === 0;
-  showPage(showing === 'pieces' ? view.pieces.map(pieceElement) : view.stats.map(statElement));
+  if (others) showPage(others.rows.map(otherElement));
+  else showPage(showing === 'pieces' ? view.pieces.map(pieceElement) : view.stats.map(statElement));
 }
 
 let textSize = Number(localStorage.getItem(TEXT_SIZE_KEY)) || TEXT_SIZE.default;
@@ -206,10 +226,11 @@ addOverlayListener('ChangePrimaryPlayer', (e) => {
   playerId = e.charID;
   readMe();
 });
-onClick('back', () => pagers[showing].back());
-onClick('next', () => pagers[showing].next(shown));
+onClick('back', () => pagers[page()].back());
+onClick('next', () => pagers[page()].next(shown));
 onClick('switch', () => {
-  showing = showing === 'pieces' ? 'stats' : 'pieces';
+  if (openId !== undefined) openId = undefined;
+  else showing = showing === 'pieces' ? 'stats' : 'pieces';
 });
 onClick('ignored', () => {
   showIgnored = !showIgnored;

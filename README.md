@@ -26,6 +26,7 @@ Compares the gear you're wearing with the best available at your level:
 
 - Your damage as a percentage of best in slot, and how much melds could add
 - Which upgrades are worth getting, biggest first, and where: craft, market board, dungeon or vendor. Click ✕ to ignore one until that job levels up. Ignored upgrades still count in the score, and you can show them again.
+- Not going to farm the best piece? Click ▾ on it to see up to three next best ones that still beat what you wear, with where to get each. No ▾ means nothing else does.
 - Your stats next to the best set's stats
 
 Works for every combat job except the limited ones (Blue Mage and Beastmaster), from level 50. Healers are scored on damage. The percentages are estimates from stat formulas, not simulated rotations. A `~` means the overlay has no stats for the piece you're wearing in that slot, so the gain is estimated from your total stats.

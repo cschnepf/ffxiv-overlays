@@ -13,7 +13,8 @@
   .piece { display: flex; align-items: center; gap: 8px; margin-top: .2rem; padding-top: .1rem; border-top: 1px solid rgba(255, 255, 255, .1); }
   .about { flex: 1; min-width: 0; }
   .ignored .about { opacity: .55; }
-  .ignore { flex: none; }
+  .more, .ignore { flex: none; }
+  .more + .ignore { margin-left: -4px; }
   .name { font-size: 1rem; font-weight: 600; }
   .source { font-size: .9rem; color: #d3d5dc; }
   .gain { font-weight: 700; color: #9be7a0; }
