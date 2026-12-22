@@ -115,10 +115,9 @@ function mergeSame(rows: RatedRow[]): RatedRow[] {
 
 const dayOf = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-function noteText({ synced, level, slots }: GearSnapshot, outdatedFrom?: number): string {
+function noteText({ synced, level }: GearSnapshot, outdatedFrom?: number): string {
   if (outdatedFrom !== undefined) return `can't reach xivapi: using gear list from ${dayOf(outdatedFrom)}`;
-  if (synced) return `synced: showing your level ${level} gear`;
-  return slots.weapon ? '' : 'weapon not seen yet: estimating it';
+  return synced ? `synced: showing your level ${level} gear` : '';
 }
 
 export function loadingView(jobId: number, status: Exclude<Status<unknown>, { state: 'ready' }>, now: number): GearView {

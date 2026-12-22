@@ -66,9 +66,9 @@ describe('gearView', () => {
     expect(names(BLM)).toEqual(['Intelligence', 'Direct hit', 'Critical hit', 'Determination', 'Spell speed']);
   });
 
-  it('says the weapon is assumed until it has been seen', () => {
-    expect(gearView(snapshot()).note).toBe('weapon not seen yet: estimating it');
-    expect(gearView(snapshot({ slots: { weapon: jamadhars } })).note).toBe('');
+  it('needs no note for an unseen weapon, since its gain is marked as an estimate', () => {
+    expect(gearView(snapshot()).note).toBe('');
+    expect(rowFor('weapon').gain).toMatch(/^~/);
   });
 
   it('says how old the gear list is when it could not be refreshed', () => {

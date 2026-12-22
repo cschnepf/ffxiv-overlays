@@ -112,10 +112,13 @@ function showPage(rows: HTMLElement[]) {
   const pager = pagers[showing];
   pager.keepWithin(rows.length);
   $('rows').replaceChildren();
+  $('note').hidden = false;
   shown = 0;
   for (const added of rows.slice(pager.start)) {
     $('rows').append(added);
-    if (shown > 0 && $('card').offsetHeight > innerHeight) {
+    // One long item name can fill a small window: the buttons matter more than the note.
+    if (shown === 0) $('note').hidden = $('card').offsetHeight > innerHeight;
+    else if ($('card').offsetHeight > innerHeight) {
       added.remove();
       break;
     }
