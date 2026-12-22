@@ -1,8 +1,9 @@
 import { bestSet, firstLevel } from './best';
 import { baseStats } from './formulas';
+import { unexplained } from './gear-sets';
 import { type Piece, statsOf } from './items';
-import { addStats, type GearStats } from './stats';
-import type { GearSnapshot } from './tracker';
+import { addStats, type GearStats, NO_STATS } from './stats';
+import { type GearSnapshot, slotOf } from './tracker';
 
 const between = (low: GearStats, high: GearStats, share: number): GearStats => {
   const mixed = { ...low };
@@ -10,9 +11,20 @@ const between = (low: GearStats, high: GearStats, share: number): GearStats => {
   return mixed;
 };
 
+function shareLeftOver(snapshot: GearSnapshot): GearStats[] {
+  const { jobId, level, slots, unlisted } = snapshot;
+  const left = unexplained(snapshot, slots);
+  const share = { ...NO_STATS };
+  for (const key of Object.keys(share) as (keyof GearStats)[]) share[key] = Math.max(0, left[key]) / unlisted.length;
+  const isUnlisted = ({ item }: Piece) => unlisted.some((worn) => slotOf(worn) === item.slot);
+  return bestSet(level, jobId).pieces.map((piece) => (isUnlisted(piece) ? share : NO_STATS));
+}
+
 // The log rarely names what you wear, but your totals show how far behind it is:
 // find the level whose best set adds up to the same main stat across the unseen slots.
-export function estimateWorn({ jobId, level, stats }: GearSnapshot, seen: (Piece | undefined)[]): GearStats[] | null {
+export function estimateWorn(snapshot: GearSnapshot, seen: (Piece | undefined)[]): GearStats[] | null {
+  if (snapshot.gearSet === 'matched') return shareLeftOver(snapshot);
+  const { jobId, level, stats } = snapshot;
   const first = firstLevel(jobId);
   if (level <= first) return null;
 

@@ -196,6 +196,10 @@ addOverlayListener('LogLine', (e) => {
   if (event.type === 'playerStats') readMe();
   if (aboutGear) render();
 });
+addOverlayListener('GearSetsChanged', ({ current, sets }) => {
+  tracker.setGearSets({ current, sets });
+  render();
+});
 addOverlayListener('ChangePrimaryPlayer', (e) => {
   playerId = e.charID;
   readMe();

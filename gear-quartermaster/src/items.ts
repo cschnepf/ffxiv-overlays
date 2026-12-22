@@ -21,14 +21,17 @@ export interface Piece {
   hq: boolean;
 }
 
-const gear = new Map<number, { items: Item[]; byLogName: Map<string, Item> }>();
+const gear = new Map<number, { items: Item[]; byLogName: Map<string, Item>; byId: Map<number, Item> }>();
 
 export const hasGear = (jobId: number) => gear.has(jobId);
 // Set once per job: worn pieces and best sets hold on to these items.
 export const setGear = (jobId: number, items: Item[]) =>
-  void gear.set(jobId, { items, byLogName: new Map(items.map((item) => [item.logName, item])) });
+  void gear.set(jobId, {
+    items, byLogName: new Map(items.map((item) => [item.logName, item])), byId: new Map(items.map((item) => [item.id, item])),
+  });
 
 export const findItem = (logName: string, jobId: number) => gear.get(jobId)?.byLogName.get(logName.toLowerCase());
+export const findItemById = (id: number, jobId: number) => gear.get(jobId)?.byId.get(id);
 export const itemsFor = (slot: Slot, level: number, jobId: number) =>
   (gear.get(jobId)?.items ?? []).filter((item) => item.slot === slot && item.level <= level);
 export const statsOf = ({ item, hq }: Piece): GearStats => ({ ...NO_STATS, ...((hq && item.hq) || item.stats) });
