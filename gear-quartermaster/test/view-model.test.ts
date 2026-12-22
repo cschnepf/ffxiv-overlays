@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { bestSet } from '../src/best';
-import { statsOf } from '../src/items';
+import { type Item, labelOf, statsOf } from '../src/items';
+import { SOURCE_UNKNOWN } from '../src/sources';
 import { addStats } from '../src/stats';
 import type { GearSnapshot } from '../src/tracker';
 import { gearView as viewWith, loadingView } from '../src/view-model';
@@ -211,6 +212,60 @@ describe('gearView', () => {
     const [old, best] = [bestSet(51, MNK).pieces[2]!, pieces[2]!];
     const view = gearView(snapshot({ level: 57, stats: addStats(stats, statsOf(old), statsOf(best)), slots: { body: old } }));
     expect(view.pieces.filter((row) => row.slot !== 'body').every((row) => row.gain === '~+0.0%')).toBe(true);
+  });
+
+  describe('next best pieces', () => {
+    const worn = piece('mormorion ring of slaying', true);
+    const [ring] = bestSet(56, MNK).pieces.slice(-1);
+    const open = (over: Partial<GearSnapshot>, id: number, from: (item: Item) => string = sourceOf) => viewWith(snapshot(over), from, NOTHING, undefined, id);
+    const inFull = { level: 57, slots: { body: bestSet(50, MNK).pieces[2]! } };
+    const best = bestSet(57, MNK).pieces[2]!;
+
+    it('lists up to three that still beat what you wear, best first', () => {
+      const { others } = open(inFull, best.item.id);
+      const gains = others!.rows.map((row) => Number.parseFloat(row.gain));
+      const bestGain = Number.parseFloat(rowFor('body', inFull).gain);
+      expect(others!.insteadOf).toBe(rowFor('body', inFull).name);
+      expect(gains.length).toBeGreaterThan(0);
+      expect(gains.length).toBeLessThanOrEqual(3);
+      expect(gains).toEqual([...gains].sort((a, b) => b - a));
+      expect(gains.every((gain) => gain > 0 && gain <= bestGain)).toBe(true);
+      expect(others!.rows[0]!.source).toBe('The Aery (55)');
+    });
+
+    it('leaves out the best piece and anything you wear', () => {
+      const names = open(inFull, best.item.id).others!.rows.map((row) => row.name);
+      expect(names).not.toContain(labelOf(best));
+      expect(names).not.toContain(labelOf(inFull.slots.body));
+    });
+
+    it('skips pieces nobody knows how to get', () => {
+      const [first] = open(inFull, best.item.id).others!.rows;
+      const from = ({ name }: Item) => (first!.name.startsWith(name) ? SOURCE_UNKNOWN : 'market');
+      expect(open(inFull, best.item.id, from).others!.rows.map((row) => row.name)).not.toContain(first!.name);
+    });
+
+    it('marks gains as estimates when the worn piece is not known', () => {
+      const { others } = open({ level: 57 }, best.item.id);
+      expect(others!.rows.every((row) => row.gain.startsWith('~+'))).toBe(true);
+    });
+
+    it('offers them only where there are some', () => {
+      expect(rowFor('body', inFull).hasOthers).toBe(true);
+      const second = open(inFull, best.item.id).others!.rows[0]!;
+      expect(rowFor('body', { ...inFull, slots: { body: second.piece } }).hasOthers).toBe(false);
+      expect(rowFor('body', { ...inFull, slots: { body: best } }).hasOthers).toBe(false);
+    });
+
+    it('closes when the piece is no longer suggested', () => {
+      expect(open({ ...inFull, slots: { body: best } }, best.item.id).others).toBeNull();
+      expect(gearView(snapshot(inFull)).others).toBeNull();
+    });
+
+    it('does not offer a ring you already wear', () => {
+      const { others } = open({ gearSet: 'matched', slots: { ring1: worn, ring2: piece('orthodox ring of slaying') } }, ring!.item.id);
+      expect(others!.rows.map((row) => row.name)).not.toContain(labelOf(worn));
+    });
   });
 
   describe('with a matching gear set', () => {
