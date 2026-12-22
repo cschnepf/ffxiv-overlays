@@ -214,7 +214,8 @@ describe('gearView', () => {
   });
 
   describe('with a matching gear set', () => {
-    const [opal, orthodox, mormorion] = [piece('opal ring of slaying', true), piece('orthodox ring of slaying'), piece('mormorion ring of slaying', true)];
+    const best = bestSet(56, MNK).pieces[9]!;
+    const [orthodox, mormorion] = [piece('orthodox ring of slaying'), piece('mormorion ring of slaying', true)];
     const matched = { gearSet: 'matched' as const };
 
     it('compares each ring with one you wear', () => {
@@ -225,17 +226,15 @@ describe('gearView', () => {
     });
 
     it('ticks only as many of the best ring as you wear', () => {
-      const rings = gearView(snapshot({ ...matched, slots: { ring1: mormorion, ring2: opal } })).pieces.filter((row) => row.slot === 'ring');
+      const rings = gearView(snapshot({ ...matched, slots: { ring1: orthodox, ring2: best } })).pieces.filter((row) => row.slot === 'ring');
       expect(rings.map(({ worn, count }) => ({ worn, count }))).toEqual([{ worn: false, count: 1 }, { worn: true, count: 1 }]);
     });
 
     it('works out a piece it has no stats for from what your other gear leaves over', () => {
-      const best = bestSet(56, MNK);
-      const [weapon, , , , , , ears, , , ring1, ring2] = best.pieces;
-      const [head, body, hands, legs, feet] = best.pieces.slice(1, 6);
-      const [neck, wrists] = best.pieces.slice(7, 9);
+      const { pieces, stats } = bestSet(56, MNK);
+      const [weapon, head, body, hands, legs, feet, ears, neck, wrists, ring1, ring2] = pieces;
       const slots = { weapon, head, body, hands, legs, feet, neck, wrists, ring1, ring2 };
-      const view = gearView(snapshot({ ...matched, slots, unlisted: ['ears'], stats: { ...best.stats, main: best.stats.main - 10 } }));
+      const view = gearView(snapshot({ ...matched, slots, unlisted: ['ears'], stats: { ...stats, main: stats.main - 10 } }));
       expect(view.note).toBe('');
       expect(view.pieces[0]).toMatchObject({ slot: 'ears', id: ears!.item.id, worn: null, gain: expect.stringMatching(/^~\+[1-9]?\d\.\d%$/) });
       expect(view.pieces[0]!.gain).not.toBe('~+0.0%');

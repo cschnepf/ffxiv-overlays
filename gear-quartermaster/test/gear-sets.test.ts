@@ -68,6 +68,12 @@ describe('wornFromSets', () => {
     expect(wornFromSets(sets(saved(worn, { ears: UNLISTED_ID })), wearing(totalOf(worn)))).toEqual({ slots: others, unlisted: ['ears'] });
   });
 
+  it('rejects a set whose missing stats are too many for the piece it does not know', () => {
+    const { ears: _, ...others } = worn;
+    const stats = { ...totalOf(worn), main: totalOf(others).main + statsOf(claws).main + 30 };
+    expect(wornFromSets(sets(saved(worn, { ears: UNLISTED_ID })), wearing(stats))).toBeNull();
+  });
+
   it('needs to know the weapon, since the stats do not show its damage', () => {
     expect(wornFromSets(sets(saved(worn, { weapon: UNLISTED_ID })), wearing(totalOf(worn)))).toBeNull();
   });

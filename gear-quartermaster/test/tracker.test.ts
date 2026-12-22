@@ -62,7 +62,7 @@ describe('GearTracker', () => {
     const setsOf = (rest: number) => ({ current: 0, sets: [{ index: 0, jobId: MNK, items: itemsWith(rest) }] });
 
     it('knows what you wear without a hand swap', () => {
-      const tracker = play([statsAt(1)]);
+      const tracker = play([statsAt(1, { piety: 212 })]);
       tracker.setGearSets(setsOf(unlisted));
       const snap = tracker.snapshot()!;
       expect(snap).toMatchObject({ gearSet: 'matched', slots: { weapon: { item: { name: 'Dreadwyrm Claws' } } } });
@@ -70,13 +70,13 @@ describe('GearTracker', () => {
     });
 
     it('says when the saved set does not match what you wear', () => {
-      const tracker = play([statsAt(1, { strength: 100 })]);
+      const tracker = play([statsAt(1, { piety: 212, strength: 100 })]);
       tracker.setGearSets(setsOf(unlisted));
       expect(tracker.snapshot()).toMatchObject({ gearSet: 'outdated', slots: {}, unlisted: [] });
     });
 
     it('does not complain about jobs without a saved set', () => {
-      const tracker = play([statsAt(1)]);
+      const tracker = play([statsAt(1, { piety: 212 })]);
       tracker.setGearSets({ current: 0, sets: [] });
       expect(tracker.snapshot()).toMatchObject({ gearSet: 'none' });
     });
