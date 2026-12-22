@@ -34,7 +34,7 @@ function load(key: string) {
 const tracker = new GearTracker(load(STORAGE_KEY));
 const ignoreList = new IgnoreList(load(IGNORED_KEY));
 let showIgnored = false;
-let openId: number | undefined;
+let openKey: string | undefined;
 const store = browserStore(STORAGE_KEY);
 const gear = new Loader<Item[]>({
   prefix: 'gear/1/', store, maxAgeMs: DAY_MS, parallel: 1, onChange: gearChanged,
@@ -66,7 +66,7 @@ function currentView() {
   const status = snapshot && jobOf(snapshot.jobId) ? gear.get(String(snapshot.jobId)) : null;
   const outdatedFrom = status?.state === 'ready' ? status.outdatedFrom : undefined;
   const ids = snapshot ? ignoreList.at(snapshot.jobId, snapshot.level) : new Set<number>();
-  return gearView(snapshot, (item) => sourceText(item, sources.get(String(item.id))), { ids, show: showIgnored }, outdatedFrom, openId);
+  return gearView(snapshot, (item) => sourceText(item, sources.get(String(item.id))), { ids, show: showIgnored }, outdatedFrom, openKey);
 }
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -92,11 +92,11 @@ function ignoreButton({ id, ignored }: PieceRow) {
   return created;
 }
 
-function othersButton({ id }: PieceRow) {
+function othersButton({ key }: PieceRow) {
   const created = element('button', 'more', '▾') as HTMLButtonElement;
   created.title = 'Next best pieces';
   created.addEventListener('click', () => {
-    openId = id;
+    openKey = key;
     pagers.others = new Pager();
     render();
   });
@@ -120,7 +120,7 @@ const statElement = ({ name, yours, best }: StatRow) =>
 
 const pagers = { pieces: new Pager(), stats: new Pager(), others: new Pager() };
 let showing: 'pieces' | 'stats' = 'pieces';
-const page = () => (openId === undefined ? showing : 'others');
+const page = () => (openKey === undefined ? showing : 'others');
 let shown = 0;
 let drawn = '';
 
@@ -153,7 +153,7 @@ function showPage(rows: HTMLElement[]) {
 function render() {
   const view = currentView();
   const { others } = view;
-  if (!others) openId = undefined;
+  if (!others) openKey = undefined;
   // Redrawing replaces the buttons, which would swallow a click in progress.
   const looks = JSON.stringify([view, page(), pagers[page()].start, textSize, innerWidth, innerHeight]);
   if (looks === drawn) return;
@@ -229,7 +229,7 @@ addOverlayListener('ChangePrimaryPlayer', (e) => {
 onClick('back', () => pagers[page()].back());
 onClick('next', () => pagers[page()].next(shown));
 onClick('switch', () => {
-  if (openId !== undefined) openId = undefined;
+  if (openKey !== undefined) openKey = undefined;
   else showing = showing === 'pieces' ? 'stats' : 'pieces';
 });
 onClick('ignored', () => {

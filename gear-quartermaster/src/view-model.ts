@@ -15,6 +15,8 @@ export interface StatRow {
 }
 
 export interface PieceRow {
+  // Two rings can share an id.
+  key: string;
   id: number;
   slot: Slot;
   count: number;
@@ -96,7 +98,7 @@ function wornInstead(best: Piece[], { slots, gearSet }: GearSnapshot): (Piece | 
   });
 }
 
-function pieceRow(best: Piece, current: Piece | undefined, estimate: GearStats | undefined, stats: GearStats, at: GearSnapshot, taken: Set<string>, ids: Set<number>): RatedRow {
+function pieceRow(best: Piece, current: Piece | undefined, estimate: GearStats | undefined, stats: GearStats, at: GearSnapshot, taken: Set<string>, ids: Set<number>): Omit<RatedRow, 'key'> {
   const { id, slot, level } = best.item;
   const isNew = level === at.level && level > firstLevel(at.jobId);
   const row = { id, ignored: ids.has(id), slot, count: 1, name: labelOf(best), item: best.item, isNew, others: [], hasOthers: false };
@@ -172,7 +174,7 @@ export function loadingView(jobId: number, status: Exclude<Status<unknown>, { st
   return message(now - status.since < SLOW_MS ? `loading ${gear}…` : `still loading ${gear}: xivapi is slow`);
 }
 
-export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) => string, ignored: Ignored, outdatedFrom?: number, openId?: number): GearView {
+export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) => string, ignored: Ignored, outdatedFrom?: number, openKey?: string): GearView {
   if (!snapshot) return message('swap a piece of gear or your job to start');
   const { jobId, level, slots } = snapshot;
   const job = jobOf(jobId);
@@ -187,7 +189,7 @@ export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) =
   const { weaponDamage } = weapon;
   const stats = { ...snapshot.stats, weaponDamage };
   const taken = new Set([...best.pieces, ...Object.values(slots)].map(labelOf));
-  const rated = best.pieces.map((piece, i) => pieceRow(piece, seen[i], estimates?.[i], stats, snapshot, taken, ignored.ids));
+  const rated = best.pieces.map((piece, i) => ({ ...pieceRow(piece, seen[i], estimates?.[i], stats, snapshot, taken, ignored.ids), key: `${piece.item.id}/${i}` }));
   const rows = mergeSame(rated.sort(byWorth));
   return {
     value: `${Math.round((damageMultiplier(stats, level, jobId) / damageMultiplier(best.stats, level, jobId)) * 100)}%`,
@@ -197,6 +199,6 @@ export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) =
     pieces: rows.filter((row) => ignored.show || !row.ignored)
       .map(({ item, gainPct, others, ...row }) => ({ ...row, source: row.worn ? '' : sourceOf(item) })),
     ignored: ignoredText(rows.filter((row) => row.ignored), ignored.show),
-    others: openId === undefined ? null : othersOf(rows.find((row) => row.id === openId && !row.worn), sourceOf),
+    others: othersOf(rows.find((row) => row.key === openKey), sourceOf),
   };
 }
