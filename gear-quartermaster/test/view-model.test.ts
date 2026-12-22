@@ -217,7 +217,7 @@ describe('gearView', () => {
   describe('next best pieces', () => {
     const worn = piece('mormorion ring of slaying', true);
     const [ring] = bestSet(56, MNK).pieces.slice(-1);
-    const open = (over: Partial<GearSnapshot>, id: number, from: (item: Item) => string = sourceOf) => viewWith(snapshot(over), from, NOTHING, undefined, id);
+    const open = (over: Partial<GearSnapshot>, id: number, from: (item: Item) => string = sourceOf) => viewWith(snapshot(over), from, NOTHING, undefined, gearView(snapshot(over)).pieces.find((row) => row.id === id)!.key);
     const inFull = { level: 57, slots: { body: bestSet(50, MNK).pieces[2]! } };
     const best = bestSet(57, MNK).pieces[2]!;
 
@@ -261,6 +261,18 @@ describe('gearView', () => {
       const hq = open(inFull, best.item.id).others!.rows.map((row) => row.piece).find((other) => other.hq)!;
       const wearingNormal = { ...inFull, slots: { body: { item: hq.item, hq: false } } };
       expect(open(wearingNormal, best.item.id).others!.rows.map((row) => row.name)).toContain(labelOf(hq));
+    });
+
+    it('opens the list for the ring you clicked when both could be the same ring', () => {
+      const snap = snapshot({ gearSet: 'matched', slots: { ring1: worn, ring2: piece('orthodox ring of slaying') } });
+      const rings = gearView(snap).pieces.filter((row) => row.slot === 'ring');
+      expect(rings.map((row) => row.id)).toEqual([ring!.item.id, ring!.item.id]);
+      for (const { key, gain } of rings) {
+        const { others } = viewWith(snap, sourceOf, NOTHING, undefined, key);
+        expect(others!.rows.every((row) => Number.parseFloat(row.gain) <= Number.parseFloat(gain))).toBe(true);
+      }
+      const [first, second] = rings.map(({ key }) => viewWith(snap, sourceOf, NOTHING, undefined, key).others);
+      expect(first).not.toEqual(second);
     });
 
     it('closes when the piece is no longer suggested', () => {
