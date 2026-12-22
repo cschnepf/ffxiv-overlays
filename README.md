@@ -28,7 +28,7 @@ Compares the gear you're wearing with the best available at your level:
 - Which upgrades are worth getting, biggest first, and where: craft, market board, dungeon or vendor. Click ✕ to ignore one until that job levels up. Ignored upgrades still count in the score, and you can show them again.
 - Your stats next to the best set's stats
 
-Works for every combat job except the limited ones (Blue Mage and Beastmaster), from level 50. Healers are scored on damage. The percentages are estimates from stat formulas, not simulated rotations.
+Works for every combat job except the limited ones (Blue Mage and Beastmaster), from level 50. Healers are scored on damage. The percentages are estimates from stat formulas, not simulated rotations. A `~` means the log hasn't named the piece you're wearing in that slot, so the gain is estimated from your total stats.
 
 The game doesn't tell overlays exactly what you're wearing. The overlay reads your stats when you change gear or jobs, and learns individual pieces as you equip them. If it shows nothing yet, swap one piece of gear or your job.
 
