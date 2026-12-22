@@ -5,7 +5,7 @@ import { addStats } from '../src/stats';
 import type { GearSnapshot } from '../src/tracker';
 import { gearView as viewWith, loadingView } from '../src/view-model';
 import { baseStats, MAX_LEVEL } from '../src/formulas';
-import { JOBS, jamadhars } from './gear';
+import { JOBS, jamadhars, piece } from './gear';
 
 const { MNK, WAR, BLM, RPR } = JOBS;
 
@@ -18,7 +18,7 @@ const ignoring = (snap: GearSnapshot, show: boolean, ...slots: string[]) => {
 };
 
 const snapshot = (over: Partial<GearSnapshot> = {}): GearSnapshot => ({
-  jobId: 20, level: 56, synced: false, slots: {}, lastSwap: null,
+  jobId: 20, level: 56, synced: false, slots: {}, lastSwap: null, gearSet: 'none', unlisted: [],
   stats: { main: 616, directHit: 587, criticalHit: 500, determination: 303, speed: 534, tenacity: 349, piety: 212 }, ...over,
 });
 
@@ -66,9 +66,15 @@ describe('gearView', () => {
     expect(names(BLM)).toEqual(['Intelligence', 'Direct hit', 'Critical hit', 'Determination', 'Spell speed']);
   });
 
-  it('needs no note for an unseen weapon, since its gain is marked as an estimate', () => {
-    expect(gearView(snapshot()).note).toBe('');
+  it('warns that a piece it has not seen may be one you wear', () => {
     expect(rowFor('weapon').gain).toMatch(/^~/);
+    expect(gearView(snapshot()).note).toBe('you may already wear the ~ pieces');
+    expect(gearView(snapshot({ level: 50 })).note).toBe('');
+  });
+
+  it('asks you to save your gear set when it does not add up to your stats', () => {
+    expect(gearView(snapshot({ gearSet: 'outdated' })).note).toBe('save your gear set in game to see exact gains');
+    expect(gearView(snapshot({ gearSet: 'outdated', synced: true })).note).toMatch(/^synced/);
   });
 
   it('says how old the gear list is when it could not be refreshed', () => {
@@ -205,6 +211,35 @@ describe('gearView', () => {
     const [old, best] = [bestSet(51, MNK).pieces[2]!, pieces[2]!];
     const view = gearView(snapshot({ level: 57, stats: addStats(stats, statsOf(old), statsOf(best)), slots: { body: old } }));
     expect(view.pieces.filter((row) => row.slot !== 'body').every((row) => row.gain === '~+0.0%')).toBe(true);
+  });
+
+  describe('with a matching gear set', () => {
+    const [opal, orthodox, mormorion] = [piece('opal ring of slaying', true), piece('orthodox ring of slaying'), piece('mormorion ring of slaying', true)];
+    const matched = { gearSet: 'matched' as const };
+
+    it('compares each ring with one you wear', () => {
+      const { pieces } = gearView(snapshot({ ...matched, slots: { ring1: orthodox, ring2: mormorion } }));
+      const rings = pieces.filter((row) => row.slot === 'ring');
+      expect(rings.length).toBeGreaterThan(0);
+      expect(rings.every((row) => row.worn === true || /^[+-]\d/.test(row.gain))).toBe(true);
+    });
+
+    it('ticks only as many of the best ring as you wear', () => {
+      const rings = gearView(snapshot({ ...matched, slots: { ring1: mormorion, ring2: opal } })).pieces.filter((row) => row.slot === 'ring');
+      expect(rings.map(({ worn, count }) => ({ worn, count }))).toEqual([{ worn: false, count: 1 }, { worn: true, count: 1 }]);
+    });
+
+    it('works out a piece it has no stats for from what your other gear leaves over', () => {
+      const best = bestSet(56, MNK);
+      const [weapon, , , , , , ears, , , ring1, ring2] = best.pieces;
+      const [head, body, hands, legs, feet] = best.pieces.slice(1, 6);
+      const [neck, wrists] = best.pieces.slice(7, 9);
+      const slots = { weapon, head, body, hands, legs, feet, neck, wrists, ring1, ring2 };
+      const view = gearView(snapshot({ ...matched, slots, unlisted: ['ears'], stats: { ...best.stats, main: best.stats.main - 10 } }));
+      expect(view.note).toBe('');
+      expect(view.pieces[0]).toMatchObject({ slot: 'ears', id: ears!.item.id, worn: null, gain: expect.stringMatching(/^~\+[1-9]?\d\.\d%$/) });
+      expect(view.pieces[0]!.gain).not.toBe('~+0.0%');
+    });
   });
 
   it('shows what the best piece adds over the one you are known to wear', () => {

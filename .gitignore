@@ -8,3 +8,5 @@ coverage/
 .claude/worktrees/
 # raw ACT logs contain party members' names: only scrubbed fixtures get committed
 raw-logs/
+bin/
+obj/
