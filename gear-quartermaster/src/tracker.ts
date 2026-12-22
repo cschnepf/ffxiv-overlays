@@ -52,8 +52,10 @@ function toStats(s: PlayerStats, jobId: number): CharacterStats {
 const sameGear = (a: CharacterStats, b: CharacterStats) => SUBSTATS.every((stat) => Math.abs(a[stat] - b[stat]) <= ROUNDING);
 
 // A party raises main stat and Weakness lowers it; the gear is the lowest value seen that is not a Weakness-sized drop.
-function withoutBuffs(next: CharacterStats, previous: CharacterStats | null): CharacterStats {
-  if (!previous || !sameGear(next, previous)) return next;
+function withoutBuffs(next: CharacterStats, previous: CharacterStats | null, buffedMain: number | null): CharacterStats {
+  if (!previous) return next;
+  // New gear in a duty comes with the party's bonus, which the last stats with the old gear show.
+  if (!sameGear(next, previous)) return buffedMain === null ? next : { ...next, main: Math.round((next.main * previous.main) / buffedMain) };
   const isGear = next.main < previous.main && next.main >= previous.main * WEAKNESS_RATIO;
   return { ...next, main: isGear ? next.main : previous.main };
 }
@@ -72,6 +74,9 @@ export class GearTracker {
   private jobs = new Map<number, JobGear>();
   private jobId: number | null = null;
   private inDuty = false;
+  // Only gear stats unchanged since before the duty show that it does not sync.
+  private dutyIsUnsynced = false;
+  private mainInDuty: number | null = null;
   private belowLevel = false;
   private pending: CharacterStats | null = null;
   private lastSwap: GearSnapshot['lastSwap'] = null;
@@ -91,8 +96,11 @@ export class GearTracker {
 
   handle(event: LogEvent) {
     if (event.t > this.changedAt + SETTLE_SEC) this.settle();
-    if (event.type === 'contentFinder') this.inDuty = event.inContentFinder;
-    else if (event.type === 'playerStats') this.onStats(event.t, event.jobId, event.stats);
+    if (event.type === 'contentFinder') {
+      this.inDuty = event.inContentFinder;
+      this.dutyIsUnsynced = false;
+      this.mainInDuty = null;
+    } else if (event.type === 'playerStats') this.onStats(event.t, event.jobId, event.stats);
     else if (event.type === 'systemMessage') this.onMessage(event.t, event.text);
   }
 
@@ -113,9 +121,12 @@ export class GearTracker {
     if (id !== this.jobId) return;
     const job = this.job(id);
     this.belowLevel = job.level !== null && level < job.level;
-    if (this.inDuty || this.belowLevel) return;
+    if (this.isSynced) return;
     job.level = level;
-    if (this.pending) job.stats = withoutBuffs(this.pending, job.stats);
+    if (this.pending) {
+      job.stats = withoutBuffs(this.pending, job.stats, this.mainInDuty);
+      if (this.inDuty) this.mainInDuty = this.pending.main;
+    }
     this.pending = null;
   }
 
@@ -126,7 +137,7 @@ export class GearTracker {
     const { jobId, lastSwap } = this;
     const worn = wornFromSets(this.gearSets, { jobId, level, stats, slots: this.swapsSinceSet });
     return {
-      jobId, level, stats, lastSwap, synced: this.inDuty || this.belowLevel,
+      jobId, level, stats, lastSwap, synced: this.isSynced,
       gearSet: worn ? 'matched' : hasKnownSet(this.gearSets, jobId) ? 'outdated' : 'none', slots: worn?.slots ?? { ...slots }, unlisted: worn?.unlisted ?? [],
     };
   }
@@ -137,6 +148,10 @@ export class GearTracker {
       { level, stats, slots: Object.fromEntries(Object.entries(slots).map(([slot, { item, hq }]) => [slot, { name: item.logName, hq }])) },
     ]));
     return { ...this.saved, ...seen };
+  }
+
+  private get isSynced() {
+    return (this.inDuty && !this.dutyIsUnsynced) || this.belowLevel;
   }
 
   private job(jobId: number): JobGear {
@@ -158,6 +173,8 @@ export class GearTracker {
 
   private switchTo(jobId: number) {
     this.jobId = jobId;
+    this.dutyIsUnsynced = false;
+    this.mainInDuty = null;
     this.swapsSinceSet = {};
     this.lastSwap = null;
     this.named = [];
@@ -170,7 +187,10 @@ export class GearTracker {
     const id = jobIdOf(jobId);
     if (id !== this.jobId) this.switchTo(id);
     this.changedAt = t;
-    this.pending = this.inDuty ? null : toStats(stats, id);
+    const next = toStats(stats, id);
+    const known = this.job(id).stats;
+    if (this.inDuty && known && sameGear(next, known)) this.dutyIsUnsynced = true;
+    this.pending = this.inDuty && !this.dutyIsUnsynced ? null : next;
   }
 
   private onMessage(t: number, text: string) {
@@ -193,7 +213,7 @@ export class GearTracker {
     this.removed = null;
     this.changedAt = -Infinity;
     // Synced stats say nothing about the gear, so keep the question open until the duty ends.
-    if (this.inDuty || this.belowLevel) return;
+    if (this.isSynced) return;
     if (job.stats && job.level !== null && this.settledStats && !sameGear(job.stats, this.settledStats)) {
       this.explain(this.jobId, job.slots, job.level, this.settledStats, job.stats);
     }
