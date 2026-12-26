@@ -17,7 +17,7 @@ const recastOf = (id: number) => recasts[id];
 const graceSec = Number(new URLSearchParams(location.search).get('grace') ?? 0);
 
 // Skipping the start of a pull raises the number, so those runs are kept apart.
-const runs = new RunStore(localStorage, graceSec > 0 ? `dps-coach.best-runs.grace-${graceSec}` : 'dps-coach.best-runs');
+const runs = new RunStore(() => localStorage, graceSec > 0 ? `dps-coach.best-runs.grace-${graceSec}` : 'dps-coach.best-runs');
 
 let tracker: UptimeTracker | null = null;
 let positionals: PositionalTracker | null = null;

@@ -12,7 +12,7 @@ export interface BestRuns {
 }
 
 export interface RaceSnapshot {
-  result: 'racing' | 'first' | 'beaten';
+  result: 'racing' | 'missed' | 'first' | 'beaten';
   bestPct: number;
   previousPct: number | null;
   ghostPct: number | null;
@@ -20,7 +20,7 @@ export interface RaceSnapshot {
 }
 
 interface Enemy { name: string; maxHp: number; leftPct: number }
-interface Pull { start: number; end: number | null; enemies: Map<string, Enemy>; died: boolean; signal: DutySignal | null; settled: RaceSnapshot | null }
+interface Pull { start: number; end: number | null; curve: (number | null)[]; enemies: Map<string, Enemy>; died: boolean; signal: DutySignal | null; settled: RaceSnapshot | null }
 type DutySignal = Extract<LogEvent, { type: 'dutySignal' }>;
 
 const CURVE_STEP_SEC = 5;
@@ -43,9 +43,10 @@ export class BestRunTracker {
   ) {}
 
   handle(event: LogEvent): void {
+    if (this.pull && this.pull.end === null) this.recordCurve(this.pull, event.t);
     if (event.type === 'inCombat') {
       const change = this.pullState.change(event);
-      if (change === 'start') this.pull = { start: event.t, end: null, enemies: new Map(), died: false, signal: null, settled: null };
+      if (change === 'start') this.pull = { start: event.t, end: null, curve: [], enemies: new Map(), died: false, signal: null, settled: null };
       if (change === 'end' && this.pull) {
         this.pull.end = event.t;
         this.settle(this.pull);
@@ -70,7 +71,8 @@ export class BestRunTracker {
     const { pull } = this;
     if (!pull) return null;
     if (pull.settled) return pull.settled;
-    const best = this.bestFor(pull);
+    const key = this.keyOf(this.bossOf(pull));
+    const best = key === null ? undefined : this.deps.runs.get(key);
     if (!best) return null;
     const t = Math.min(now, pull.end ?? now);
     const ghostPct = ghostAt(best, t - pull.start);
@@ -84,15 +86,15 @@ export class BestRunTracker {
   private settle(pull: Pull): void {
     if (pull.settled || !this.isBossKill(pull)) return;
     const pct = oneDecimal(this.deps.pctAt(pull.end!));
-    const key = this.keyOf(this.bossOf(pull)!);
+    const key = this.keyOf(this.bossOf(pull));
     if (pct === null || key === null) return;
 
     const previous = this.deps.runs.get(key);
     const isBest = !pull.died && (!previous || pct > previous.pct);
-    if (isBest) this.deps.runs.set(key, { pct, curve: this.curveOf(pull) });
+    if (isBest) this.deps.runs.set(key, { pct, curve: pull.curve });
     if (previous) {
       pull.settled = {
-        result: isBest ? 'beaten' : 'racing', bestPct: isBest ? pct : previous.pct, previousPct: isBest ? previous.pct : null,
+        result: isBest ? 'beaten' : 'missed', bestPct: isBest ? pct : previous.pct, previousPct: isBest ? previous.pct : null,
         ghostPct: previous.pct, gap: pct - previous.pct,
       };
     } else if (isBest) {
@@ -107,26 +109,18 @@ export class BestRunTracker {
   }
 
   private bossOf({ enemies }: Pick<Pull, 'enemies'>): Enemy | null {
-    return [...enemies.values()].reduce<Enemy | null>((boss, e) => (boss && boss.maxHp >= e.maxHp ? boss : e), null);
+    // Twin bosses have equal health, so go by name to pick the same one every time.
+    return [...enemies.values()].sort((a, b) => b.maxHp - a.maxHp || a.name.localeCompare(b.name))[0] ?? null;
   }
 
-  private bestFor({ enemies }: Pull): BestRun | undefined {
-    for (const enemy of enemies.values()) {
-      const key = this.keyOf(enemy);
-      const best = key === null ? undefined : this.deps.runs.get(key);
-      if (best) return best;
-    }
-    return undefined;
-  }
-
-  private keyOf(enemy: Enemy): string | null {
+  private keyOf(enemy: Enemy | null): string | null {
     const where = this.deps.where();
-    return where === null ? null : `${where}|${enemy.name}|${enemy.maxHp}`;
+    return where === null || enemy === null ? null : `${where}|${enemy.name}|${enemy.maxHp}`;
   }
 
-  private curveOf({ start, end }: Pull): (number | null)[] {
-    const steps = Math.floor((end! - start) / CURVE_STEP_SEC);
-    return Array.from({ length: steps }, (_, i) => oneDecimal(this.deps.pctAt(start + (i + 1) * CURVE_STEP_SEC)));
+  // Uptime learns your GCD speed as the fight goes on, so numbers worked out afterwards would not match what was on screen.
+  private recordCurve({ start, curve }: Pull, now: number): void {
+    for (let t = start + (curve.length + 1) * CURVE_STEP_SEC; t <= now; t += CURVE_STEP_SEC) curve.push(oneDecimal(this.deps.pctAt(t)));
   }
 }
 

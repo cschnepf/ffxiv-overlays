@@ -45,5 +45,10 @@ export function bestRunView(race: RaceSnapshot | null): BestRunView {
   if (race.result === 'beaten') return { text: `New best run! Was ${Math.round(race.previousPct ?? 0)}%`, tone: 'ahead', ghostLevel };
   const best = `Best run ${Math.round(race.bestPct)}%`;
   if (race.gap === null) return { text: best, tone, ghostLevel };
+  // Mid-fight the gap is against the same moment, so showing the final best beside it would look like bad maths.
+  if (race.result === 'racing') {
+    const text = { ahead: `${gap}% ahead of your best run`, behind: `${-gap}% behind your best run`, even: 'Even with your best run' }[tone];
+    return { text, tone, ghostLevel };
+  }
   return { text: `${best} · ${gap === 0 ? 'even' : `${Math.abs(gap)}% ${tone}`}`, tone, ghostLevel };
 }

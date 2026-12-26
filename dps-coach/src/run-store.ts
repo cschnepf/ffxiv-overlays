@@ -8,7 +8,7 @@ function isRun(value: unknown): value is BestRun {
 export class RunStore implements BestRuns {
   private readonly runs: Map<string, BestRun>;
 
-  constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem'>, private readonly name: string) {
+  constructor(private readonly open: () => Pick<Storage, 'getItem' | 'setItem'>, private readonly name: string) {
     this.runs = this.load();
   }
 
@@ -19,7 +19,7 @@ export class RunStore implements BestRuns {
   set(key: string, run: BestRun): void {
     this.runs.set(key, run);
     try {
-      this.storage.setItem(this.name, JSON.stringify(Object.fromEntries(this.runs)));
+      this.open().setItem(this.name, JSON.stringify(Object.fromEntries(this.runs)));
     } catch (error) {
       console.warn('Best runs will be lost when the overlay closes', error);
     }
@@ -27,7 +27,7 @@ export class RunStore implements BestRuns {
 
   private load(): Map<string, BestRun> {
     try {
-      const saved = JSON.parse(this.storage.getItem(this.name) ?? '{}') ?? {};
+      const saved = JSON.parse(this.open().getItem(this.name) ?? '{}') ?? {};
       return new Map(Object.entries(saved).filter((entry): entry is [string, BestRun] => isRun(entry[1])));
     } catch {
       return new Map();
