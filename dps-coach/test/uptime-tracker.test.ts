@@ -9,7 +9,7 @@ const lookup = (id: number) => GCDS[id];
 
 const combat = (t: number, on: boolean, game = on): LogEvent => ({ type: 'inCombat', t, inActCombat: on, inGameCombat: game });
 const hit = (t: number, actionId: number, sourceId = ME, targetIndex = 0): LogEvent => ({
-  type: 'ability', t, sourceId, actionId, actionName: '', targetId: MOB, damage: 100, bonusPct: 0,
+  type: 'ability', t, sourceId, actionId, actionName: '', targetId: MOB, targetName: '', damage: 100, bonusPct: 0,
   targetCurrentHp: 1, targetMaxHp: 2, targetIndex, targetCount: 1,
 });
 

@@ -1,3 +1,4 @@
+import type { RaceSnapshot } from './best-run';
 import type { Heat } from './uptime';
 import type { UptimeSnapshot } from './uptime-tracker';
 
@@ -11,6 +12,8 @@ export interface UptimeView {
 // Real pulls rarely drop below 50%, so starting there keeps 85% and 95% easy to tell apart.
 const SCALE_START = 50;
 
+const levelOf = (pct: number) => Math.min(1, Math.max(0, (pct - SCALE_START) / (100 - SCALE_START)));
+
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
 export function uptimeView(snapshot: UptimeSnapshot | null): UptimeView {
@@ -23,6 +26,29 @@ export function uptimeView(snapshot: UptimeSnapshot | null): UptimeView {
     value: `${Math.round(snapshot.pct)}%`,
     heat: snapshot.heat,
     detail: `${clock(snapshot.activeSec)} active\n${counts.join(' · ')}`,
-    level: Math.min(1, Math.max(0, (snapshot.pct - SCALE_START) / (100 - SCALE_START))),
+    level: levelOf(snapshot.pct),
   };
+}
+
+export interface BestRunView {
+  text: string;
+  tone: 'ahead' | 'behind' | 'even';
+  ghostLevel: number | null;
+}
+
+export function bestRunView(race: RaceSnapshot | null): BestRunView {
+  if (!race) return { text: '', tone: 'even', ghostLevel: null };
+  const gap = Math.round(race.gap ?? 0);
+  const tone = gap > 0 ? 'ahead' : gap < 0 ? 'behind' : 'even';
+  const ghostLevel = race.ghostPct === null ? null : levelOf(race.ghostPct);
+  if (race.result === 'first') return { text: 'First best run saved', tone: 'even', ghostLevel };
+  if (race.result === 'beaten') return { text: `New best run! Was ${Math.round(race.previousPct ?? 0)}%`, tone: 'ahead', ghostLevel };
+  const best = `Best run ${Math.round(race.bestPct)}%`;
+  if (race.gap === null) return { text: best, tone, ghostLevel };
+  // Mid-fight the gap is against the same moment, so showing the final best beside it would look like bad maths.
+  if (race.result === 'racing') {
+    const text = { ahead: `${gap}% ahead of your best run`, behind: `${-gap}% behind your best run`, even: 'Even with your best run' }[tone];
+    return { text, tone, ghostLevel };
+  }
+  return { text: `${best} · ${gap === 0 ? 'even' : `${Math.abs(gap)}% ${tone}`}`, tone, ghostLevel };
 }

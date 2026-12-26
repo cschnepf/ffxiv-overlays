@@ -6,19 +6,21 @@ export interface PlayerStats {
 
 export type LogEvent =
   | {
-      type: 'ability'; t: number; sourceId: string; actionId: number; actionName: string; targetId: string;
+      type: 'ability'; t: number; sourceId: string; actionId: number; actionName: string; targetId: string; targetName: string;
       damage: number; bonusPct: number; targetCurrentHp: number; targetMaxHp: number; targetIndex: number; targetCount: number;
     }
   | { type: 'castStart'; t: number; sourceId: string; actionId: number; castSec: number }
   | { type: 'cancel'; t: number; sourceId: string; actionId: number; reason: string }
   | { type: 'death'; t: number; targetId: string; sourceId: string }
   | { type: 'inCombat'; t: number; inActCombat: boolean; inGameCombat: boolean }
+  | { type: 'dutySignal'; t: number; signal: 'music' | 'victory' }
   | { type: 'playerStats'; t: number; jobId: number; stats: PlayerStats }
   | { type: 'systemMessage'; t: number; text: string }
   | { type: 'contentFinder'; t: number; zoneId: number; inContentFinder: boolean; levelSync: number };
 
 const DAMAGE_EFFECTS = new Set([0x03, 0x05, 0x06]);
 const SYSTEM_CHANNELS = new Set(['0039', '0839']);
+const DUTY_SIGNALS: Record<string, 'music' | 'victory'> = { '80000001': 'music', '40000003': 'victory' };
 const EFFECT_SLOTS = 8;
 const FIRST_EFFECT_INDEX = 8;
 
@@ -67,7 +69,7 @@ export function parseLogLine(line: string[]): LogEvent | null {
     case '21':
     case '22':
       return {
-        type: 'ability', t, sourceId: line[2] ?? '', actionId: hex(line[4]), actionName: line[5] ?? '', targetId: line[6] ?? '',
+        type: 'ability', t, sourceId: line[2] ?? '', actionId: hex(line[4]), actionName: line[5] ?? '', targetId: line[6] ?? '', targetName: line[7] ?? '',
         ...damageEffect(line),
         targetCurrentHp: num(line[24]), targetMaxHp: num(line[25]), targetIndex: num(line[45]), targetCount: num(line[46]),
       };
@@ -77,6 +79,10 @@ export function parseLogLine(line: string[]): LogEvent | null {
       return { type: 'cancel', t, sourceId: line[2] ?? '', actionId: hex(line[4]), reason: line[6] ?? '' };
     case '25':
       return { type: 'death', t, targetId: line[2] ?? '', sourceId: line[4] ?? '' };
+    case '33': {
+      const signal = DUTY_SIGNALS[line[3] ?? ''];
+      return signal ? { type: 'dutySignal', t, signal } : null;
+    }
     case '260':
       return { type: 'inCombat', t, inActCombat: line[2] === '1', inGameCombat: line[3] === '1' };
     case '12':

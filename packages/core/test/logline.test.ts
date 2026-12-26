@@ -25,6 +25,7 @@ describe('parseLogLine', () => {
       actionId: 0x42,
       actionName: 'Demolish',
       targetId: '40000AE0',
+      targetName: 'Striking Dummy',
       damage: 0xb9,
       bonusPct: 0x11,
       targetCurrentHp: 5180,
@@ -115,5 +116,14 @@ describe('system messages', () => {
   it('ignores what characters say', () => {
     expect(parseLogLine(chat('0039', 'Someone', 'I am equipped.'))).toBeNull();
     expect(parseLogLine(chat('000A', '', 'I am equipped.'))).toBeNull();
+  });
+
+  it.each([['80000001', 'music'], ['40000003', 'victory']])('reads duty command %s as %s', (command, signal) => {
+    const line = split(`33|2026-12-17T13:04:00.0000000-07:00|800375AA|${command}|96|00|00|00|hash`);
+    expect(parseLogLine(line)).toEqual({ type: 'dutySignal', t: Date.parse('2026-12-17T13:04:00.000-07:00') / 1000, signal });
+  });
+
+  it('skips other duty commands', () => {
+    expect(parseLogLine(split('33|2026-12-17T13:04:00.0000000-07:00|800375AA|40000007|96|00|00|00|hash'))).toBeNull();
   });
 });

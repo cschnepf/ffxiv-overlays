@@ -7,7 +7,7 @@ const TABLE = { 66: { name: 'Demolish', side: 'rear' as const }, 56: { name: 'Sn
 
 const combat = (t: number, on: boolean): LogEvent => ({ type: 'inCombat', t, inActCombat: on, inGameCombat: on });
 const hit = (t: number, actionId: number, bonusPct: number, sourceId = ME, targetIndex = 0): LogEvent => ({
-  type: 'ability', t, sourceId, actionId, actionName: '', targetId: '40000001', damage: 100, bonusPct,
+  type: 'ability', t, sourceId, actionId, actionName: '', targetId: '40000001', targetName: '', damage: 100, bonusPct,
   targetCurrentHp: 1, targetMaxHp: 2, targetIndex, targetCount: 1,
 });
 
