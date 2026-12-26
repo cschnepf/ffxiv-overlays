@@ -5,7 +5,7 @@ import { type BestRun, BestRunTracker } from '../src/best-run';
 const ME = '10AAAAAA';
 const BOSS = '40000001';
 const ADD = '40000002';
-const KEY = '1A4|20|Demon Tome';
+const KEY = '1A4|20|Demon Tome|1000';
 
 const combat = (t: number, on: boolean): LogEvent => ({ type: 'inCombat', t, inActCombat: on, inGameCombat: on });
 const hit = (t: number, over: Partial<Extract<LogEvent, { type: 'ability' }>> = {}): LogEvent => ({
@@ -135,5 +135,9 @@ describe('racing a best run', () => {
 
   it('starts over on the next pull', () => {
     expect(fight([combat(0, true), hit(1), combat(11, false), combat(20, true)]).snapshot(30)).toBeNull();
+  });
+
+  it('does not race an earlier fight when its boss returns with different health', () => {
+    expect(fight([combat(0, true), hit(1, { targetMaxHp: 700 })]).snapshot(20)).toBeNull();
   });
 });

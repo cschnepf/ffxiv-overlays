@@ -25,6 +25,7 @@ describe('parseLogLine', () => {
       actionId: 0x42,
       actionName: 'Demolish',
       targetId: '40000AE0',
+      targetName: 'Striking Dummy',
       damage: 0xb9,
       bonusPct: 0x11,
       targetCurrentHp: 5180,
