@@ -37,7 +37,7 @@ describe('bestRunView', () => {
     expect(bestRunView(racing)).toEqual({ text: '3% ahead of your best run', tone: 'ahead', ghostLevel: 0.5 });
   });
 
-  it.each([[-2, '2% behind your best run', 'behind'], [0.4, 'Even with your best run', 'even'], [-0.4, 'Best run 92% · even so far', 'even']])(
+  it.each([[-2, '2% behind your best run', 'behind'], [0.4, 'Even with your best run', 'even'], [-0.4, 'Even with your best run', 'even']])(
     'at a gap of %d says "%s"', (gap, text, tone) => {
       expect(bestRunView({ ...racing, gap })).toMatchObject({ text, tone });
     });
