@@ -34,15 +34,15 @@ describe('bestRunView', () => {
   const racing = { result: 'racing' as const, bestPct: 92.4, previousPct: null, ghostPct: 75, gap: 3.2 };
 
   it('shows the best run, the gap and where the best run was', () => {
-    expect(bestRunView(racing)).toEqual({ text: 'Best run 92% · 3% ahead so far', tone: 'ahead', ghostLevel: 0.5 });
+    expect(bestRunView(racing)).toEqual({ text: '3% ahead of your best run', tone: 'ahead', ghostLevel: 0.5 });
   });
 
-  it.each([[-2, 'Best run 92% · 2% behind so far', 'behind'], [0.4, 'Best run 92% · even so far', 'even'], [-0.4, 'Best run 92% · even so far', 'even']])(
+  it.each([[-2, '2% behind your best run', 'behind'], [0.4, 'Even with your best run', 'even'], [-0.4, 'Best run 92% · even so far', 'even']])(
     'at a gap of %d says "%s"', (gap, text, tone) => {
       expect(bestRunView({ ...racing, gap })).toMatchObject({ text, tone });
     });
 
-  it('drops "so far" once the boss is dead', () => {
+  it('shows the final best run once the boss is dead', () => {
     expect(bestRunView({ ...racing, result: 'missed', gap: -2 }).text).toBe('Best run 92% · 2% behind');
   });
 
