@@ -21,7 +21,11 @@
   .label { font-size: 13px; color: #d3d5dc; }
   .value { font-size: 34px; line-height: 1; font-weight: 700; color: var(--light); }
   .detail { margin-top: 3px; white-space: pre; }
-  #positionals:empty { display: none; }
+  #ghost { fill: #d9c2ff; stroke: #d9c2ff; stroke-width: 2; transition: transform .25s linear; }
+  #best { margin-top: 3px; color: #d9c2ff; }
+  #best.ahead { color: #8ee6a1; }
+  #best.behind { color: #ff9f5b; }
+  #best:empty, #positionals:empty { display: none; }
   .missed { color: #ff9f5b; }
 </style>
 <script src="https://overlayplugin.github.io/OverlayPlugin/assets/shared/common.min.js"></script>
@@ -35,6 +39,7 @@
       <circle class="bulb" cx="24" cy="69" r="10"/>
       <circle class="shine" cx="20.5" cy="65.5" r="3"/>
       <path class="marks" d="M35 15h6M35 25h6M35 40h3M35 55h3"/>
+      <path id="ghost" d="M13 0h22M13 0L7.5-4.5v9z" style="display: none"/>
     </svg>
     <div>
       <div class="label">GCD uptime</div>
@@ -42,6 +47,7 @@
       <div id="detail" class="detail">waiting for a pull</div>
     </div>
   </div>
+  <div id="best"></div>
   <div id="positionals"></div>
 </div>
 <script src="dist/coach.js"></script>
