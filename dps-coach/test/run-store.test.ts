@@ -10,17 +10,19 @@ const run = { pct: 91.2, curve: [80, 90] };
 describe('RunStore', () => {
   it('keeps runs for the next session', () => {
     const disk = storage();
-    new RunStore(disk, 'runs').set('a', run);
-    expect(new RunStore(disk, 'runs').get('a')).toEqual(run);
+    new RunStore(() => disk, 'runs').set('a', run);
+    expect(new RunStore(() => disk, 'runs').get('a')).toEqual(run);
   });
 
   it.each(['not json', 'null', '[]', '{"a":{"pct":"x"}}', '{"a":{"pct":90}}'])('ignores damaged data: %s', (text) => {
-    expect(new RunStore(storage({ runs: text }), 'runs').get('a')).toBeUndefined();
+    expect(new RunStore(() => storage({ runs: text }), 'runs').get('a')).toBeUndefined();
   });
 
-  it('still races this session when saving fails', () => {
-    const full = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('full'); } };
-    const store = new RunStore(full, 'runs');
+  it.each([
+    ['is blocked', () => { throw new Error('blocked'); }],
+    ['is full', () => ({ getItem: () => null, setItem: () => { throw new Error('full'); } })],
+  ])('still races this session when storage %s', (_, open) => {
+    const store = new RunStore(open, 'runs');
     store.set('a', run);
     expect(store.get('a')).toEqual(run);
   });

@@ -49,7 +49,7 @@ describe('saving a best run', () => {
 
   it('keeps it when a later kill does worse', () => {
     runs.set(KEY, { pct: 95, curve: [95] });
-    expect(fight(kill).snapshot(70)).toMatchObject({ result: 'racing', bestPct: 95, gap: -5 });
+    expect(fight(kill).snapshot(70)).toMatchObject({ result: 'missed', bestPct: 95, gap: -5 });
     expect(runs.get(KEY)!.pct).toBe(95);
   });
 
@@ -98,6 +98,22 @@ describe('saving a best run', () => {
     const onPlayer = hit(2, { sourceId: BOSS, targetId: '10BBBBBB', targetName: 'Someone Else', targetMaxHp: 99999 });
     fight([combat(0, true), onPlayer, hit(3, { sourceId: '10BBBBBB' }), lastHit(59), signal(60), combat(60, false)]);
     expect([...runs.keys()]).toEqual([KEY]);
+  });
+
+  it('keeps one run for twin bosses, whichever is hit first', () => {
+    const twin = (t: number, name: string, id: string) => hit(t, { targetId: id, targetName: name, targetCurrentHp: 101 });
+    fight([combat(0, true), twin(1, 'Anther', ADD), twin(59, 'Birch', BOSS), signal(60), combat(60, false)]);
+    fight([combat(0, true), twin(1, 'Birch', BOSS), twin(59, 'Anther', ADD), signal(60), combat(60, false)]);
+    expect(runs.size).toBe(1);
+  });
+
+  it('saves the numbers as they were shown during the fight', () => {
+    let shown = 97;
+    pct = () => shown;
+    const t = fight([combat(0, true), hit(1), hit(6)]);
+    shown = 90;
+    fight([lastHit(59), signal(60), combat(60, false)], t);
+    expect(runs.get(KEY)!.curve.slice(0, 2)).toEqual([97, 90]);
   });
 
   it('saves nothing until the job and place are known', () => {
