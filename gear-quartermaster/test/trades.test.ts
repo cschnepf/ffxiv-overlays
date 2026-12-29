@@ -146,6 +146,16 @@ describe('crafters and gatherers', () => {
     expect(row(tracker, 'weapon').worn).toBe(null);
   });
 
+  it('goes back to the saved set when you change jobs and return', () => {
+    const tracker = crafter([set(FULL)]);
+    tracker.handle(say(10, `${LINK}Item ${OLD_SAW} equipped.`));
+    tracker.handle(statsLine(11));
+    expect(row(tracker, 'weapon').worn).toBe(false);
+    tracker.handle(statsLine(60, 32));
+    tracker.handle(statsLine(120));
+    expect(row(tracker, 'weapon').worn).toBe(true);
+  });
+
   it('offers the next best pieces and keeps ignored ones apart', () => {
     const tracker = crafter([set(wearing({ 0: STARTER_SAW }))]);
     const saw = row(tracker, 'weapon');
