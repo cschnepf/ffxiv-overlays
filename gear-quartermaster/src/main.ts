@@ -2,7 +2,7 @@ import { parseLogLine } from '@ffxiv/core';
 import { Pager } from './paging';
 import { IgnoreList } from './ignored';
 import { hasGear, type Item, setGear } from './items';
-import { jobIdOf, jobOf } from './jobs';
+import { jobIdOf, nameOf } from './jobs';
 import { Loader } from './loader';
 import { fetchSource, type Source, sourceText } from './sources';
 import { browserStore } from './store';
@@ -37,14 +37,14 @@ let showIgnored = false;
 let openKey: string | undefined;
 const store = browserStore(STORAGE_KEY);
 const gear = new Loader<Item[]>({
-  prefix: 'gear/1/', store, maxAgeMs: DAY_MS, parallel: 1, onChange: gearChanged,
+  prefix: 'gear/2/', store, maxAgeMs: DAY_MS, parallel: 1, onChange: gearChanged,
   fetch: (jobId, signal) => fetchGear(Number(jobId), signal),
 });
 const sources = new Loader<Source>({ prefix: 'source/1/', store, maxAgeMs: 7 * DAY_MS, parallel: 4, onChange: render, fetch: fetchSource });
 const line = new WaitingLine(isReady);
 
 function isReady(jobId: number) {
-  if (!jobOf(jobId) || hasGear(jobId)) return true;
+  if (!nameOf(jobId) || hasGear(jobId)) return true;
   const status = gear.get(String(jobId));
   if (status.state !== 'ready') return false;
   setGear(jobId, status.value);
@@ -63,7 +63,7 @@ function currentView() {
     if (status.state !== 'ready') return loadingView(waitingFor, status, Date.now());
   }
   const snapshot = tracker.snapshot();
-  const status = snapshot && jobOf(snapshot.jobId) ? gear.get(String(snapshot.jobId)) : null;
+  const status = snapshot && nameOf(snapshot.jobId) ? gear.get(String(snapshot.jobId)) : null;
   const outdatedFrom = status?.state === 'ready' ? status.outdatedFrom : undefined;
   const ids = snapshot ? ignoreList.at(snapshot.jobId, snapshot.level) : new Set<number>();
   return gearView(snapshot, (item) => sourceText(item, sources.get(String(item.id))), { ids, show: showIgnored }, outdatedFrom, openKey);

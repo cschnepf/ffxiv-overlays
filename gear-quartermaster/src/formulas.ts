@@ -1,6 +1,6 @@
 import levels from '../data/levels.json';
 import { type Job, jobOf } from './jobs';
-import type { GearStats } from './stats';
+import { type GearStats, NO_STATS } from './stats';
 
 // Formulas: Allagan Studies (akhmorning.com). The determination and level 80+ attack coefficients are the values in use since patch 6.0,
 // tenacity since 7.0. A level cap increase needs new entries in LEVEL_MAIN and both coefficient tables.
@@ -37,8 +37,9 @@ function attackCoefficient(level: number, { tank }: Job): number {
 export function baseStats(level: number, jobId: number): GearStats {
   const { main, sub } = levelMod(level);
   return {
+    ...NO_STATS,
     main: Math.floor((main * jobOf(jobId)!.modifier) / 100),
-    directHit: sub, criticalHit: sub, determination: main, speed: sub, tenacity: sub, piety: main, weaponDamage: 0,
+    directHit: sub, criticalHit: sub, determination: main, speed: sub, tenacity: sub, piety: main,
   };
 }
 

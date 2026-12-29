@@ -29,7 +29,7 @@ describe('gearView', () => {
   });
 
   it('says when a job or level is not covered', () => {
-    expect(gearView(snapshot({ jobId: 8 })).detail).toBe('combat jobs only');
+    expect(gearView(snapshot({ jobId: 36 })).detail).toBe('limited jobs are not covered');
     expect(gearView(snapshot({ level: MAX_LEVEL + 1 })).detail).toBe(`no data past level ${MAX_LEVEL} yet`);
     expect(gearView(snapshot({ level: 40 })).detail).toBe('level 50 and up only');
     expect(gearView(snapshot({ jobId: RPR, level: 69 })).detail).toBe('level 70 and up only');

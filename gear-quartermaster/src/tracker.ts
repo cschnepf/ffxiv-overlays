@@ -1,12 +1,12 @@
 import type { LogEvent, PlayerStats } from '@ffxiv/core';
 import { type GearSets, hasKnownSet, type Swaps, wornFromSets } from './gear-sets';
 import { findItem, itemsFor, type Piece, type Slot, statsOf } from './items';
-import { isMagic, jobIdOf, jobOf } from './jobs';
-import { type GearStats, SUBSTATS } from './stats';
+import { isMagic, jobIdOf, jobOf, tradeOf } from './jobs';
+import { type GearStats, SUBSTATS, TRADE_STATS } from './stats';
 
 export type WornSlot = Exclude<Slot, 'ring'> | 'ring1' | 'ring2';
 export type Slots = Partial<Record<WornSlot, Piece>>;
-export type CharacterStats = Omit<GearStats, 'weaponDamage'>;
+export type CharacterStats = Omit<GearStats, 'weaponDamage' | (typeof TRADE_STATS)[number]>;
 
 export interface Swap {
   from: Piece;
@@ -194,7 +194,9 @@ export class GearTracker {
     this.changedAt = -Infinity;
     // Synced stats say nothing about the gear, so keep the question open until the duty ends.
     if (this.inDuty || this.belowLevel) return;
-    if (job.stats && job.level !== null && this.settledStats && !sameGear(job.stats, this.settledStats)) {
+    if (tradeOf(this.jobId)) {
+      if (this.wholeSetChanged) this.keepNamed(job.slots);
+    } else if (job.stats && job.level !== null && this.settledStats && !sameGear(job.stats, this.settledStats)) {
       this.explain(this.jobId, job.slots, job.level, this.settledStats, job.stats);
     }
     this.settledStats = job.stats;
@@ -211,10 +213,12 @@ export class GearTracker {
     const candidates = swap.from ? [swap.from] : qualities(swap.to.item.slot, level, jobId);
     const from = this.named.length === 1 ? onlyOne(candidates.filter((piece) => explains(piece, swap.to, before, after))) : null;
     if (from) this.lastSwap = { from, to: swap.to, inferred: !swap.from };
-    else if (this.wholeSetChanged) {
-      const seen = new Set(this.named.map(({ worn }) => worn));
-      for (const worn of Object.keys(slots) as WornSlot[]) if (!seen.has(worn)) delete slots[worn];
-    }
+    else if (this.wholeSetChanged) this.keepNamed(slots);
+  }
+
+  private keepNamed(slots: Slots) {
+    const seen = new Set(this.named.map(({ worn }) => worn));
+    for (const worn of Object.keys(slots) as WornSlot[]) if (!seen.has(worn)) delete slots[worn];
   }
 
   private explainSetChange(jobId: number, slots: Slots, level: number, before: CharacterStats, after: CharacterStats) {

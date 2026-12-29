@@ -8,7 +8,7 @@ import type { Slots, WornSlot } from '../src/tracker';
 import { claws, jamadhars, JOBS, piece } from './gear';
 
 const { MNK, PLD, WAR } = JOBS;
-const MINER = 16;
+const BLUE_MAGE = 36;
 const LEVEL = 56;
 const HQ = 1_000_000;
 const ORDER = ['weapon', 'shield', 'head', 'body', 'hands', 'waist', 'legs', 'feet', 'ears', 'neck', 'wrists', 'ring1', 'ring2'];
@@ -112,8 +112,8 @@ describe('wornFromSets', () => {
     expect(wornFromSets(sets(saved(best), saved(worn)), wearing(totalOf(worn)))?.slots.weapon).toEqual(claws);
   });
 
-  it('finds nothing for jobs that do not fight', () => {
-    expect(wornFromSets(sets(saved({}, {}, MINER)), { ...wearing(totalOf(worn)), jobId: MINER })).toBeNull();
+  it('finds nothing for jobs that are not covered', () => {
+    expect(wornFromSets(sets(saved({}, {}, BLUE_MAGE)), { ...wearing(totalOf(worn)), jobId: BLUE_MAGE })).toBeNull();
   });
 
   it('tries every set of the job when the one you have on is for another job', () => {

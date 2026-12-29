@@ -1,12 +1,11 @@
 import materiaGrades from '../data/materia.json';
-import { baseStats, damageMultiplier, MIN_LEVEL } from './formulas';
-import { jobOf } from './jobs';
-import { bestQuality, itemsFor, type Piece, type Slot, statsOf } from './items';
+import { MIN_LEVEL } from './formulas';
+import { jobOf, tradeOf } from './jobs';
+import { bestQuality, itemsFor, type Piece, type Slot, SLOTS, statsOf } from './items';
+import { nakedStats, scoreOf } from './score';
 import { addStats, type GearStats, NO_STATS, SUBSTATS } from './stats';
 
-const SLOTS: Slot[] = ['weapon', 'shield', 'head', 'body', 'hands', 'legs', 'feet', 'ears', 'neck', 'wrists', 'ring', 'ring'];
-
-export const firstLevel = (jobId: number) => Math.max(MIN_LEVEL, jobOf(jobId)!.start);
+export const firstLevel = (jobId: number) => (tradeOf(jobId) ? 1 : Math.max(MIN_LEVEL, jobOf(jobId)!.start));
 
 export interface BestSet {
   pieces: Piece[];
@@ -20,7 +19,7 @@ export function bestFor(slot: Slot, level: number, jobId: number, othersStats: G
   for (const item of itemsFor(slot, level, jobId)) {
     if (item.unique && item === taken?.item) continue;
     const piece = bestQuality(item);
-    const score = damageMultiplier(addStats(othersStats, statsOf(piece)), level, jobId);
+    const score = scoreOf(addStats(othersStats, statsOf(piece)), level, jobId);
     if (score > bestScore) [best, bestScore] = [piece, score];
   }
   return best!;
@@ -37,7 +36,7 @@ export function meldBonus(piece: Piece, context: GearStats, level: number, jobId
       const room = Math.max(0, cap - own[stat] - bonus[stat]);
       return { ...bonus, [stat]: bonus[stat] + Math.min(grade, room) };
     });
-    const score = (option: GearStats) => damageMultiplier(addStats(context, option), level, jobId);
+    const score = (option: GearStats) => scoreOf(addStats(context, option), level, jobId);
     bonus = options.reduce((a, b) => (score(b) > score(a) ? b : a));
   }
   return bonus;
@@ -50,7 +49,7 @@ export function bestSet(level: number, jobId: number): BestSet {
   const known = cache.get(key);
   if (known) return known;
 
-  const total = (set: Piece[]) => set.reduce((sum, piece) => addStats(sum, statsOf(piece)), baseStats(level, jobId));
+  const total = (set: Piece[]) => set.reduce((sum, piece) => addStats(sum, statsOf(piece)), nakedStats(level, jobId));
   const worn = SLOTS.filter((slot) => itemsFor(slot, level, jobId).length > 0);
   const pieces: Piece[] = [];
   for (const slot of worn) pieces.push(bestFor(slot, level, jobId, total(pieces), slot === 'ring' ? pieces[worn.indexOf('ring')] : undefined));
@@ -62,7 +61,7 @@ export function bestSet(level: number, jobId: number): BestSet {
       const others = pieces.filter((_, j) => j !== i);
       const othersStats = total(others);
       const next = bestFor(slot, level, jobId, othersStats, others.find((p) => slot === 'ring' && p.item.slot === 'ring'));
-      const score = (piece: Piece) => damageMultiplier(addStats(othersStats, statsOf(piece)), level, jobId);
+      const score = (piece: Piece) => scoreOf(addStats(othersStats, statsOf(piece)), level, jobId);
       if (score(next) > score(pieces[i]!)) {
         pieces[i] = next;
         changed = true;
