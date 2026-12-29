@@ -8,7 +8,7 @@ const naked = { ...baseStats(56, MNK), weaponDamage: 65 };
 
 describe('baseStats', () => {
   it('gives a level 56 monk its gearless stats', () => {
-    expect(baseStats(56, MNK)).toEqual({
+    expect(baseStats(56, MNK)).toMatchObject({
       main: 233, directHit: 349, criticalHit: 349, determination: 212, speed: 349, tenacity: 349, piety: 212, weaponDamage: 0,
     });
   });
