@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { bestSet } from '../src/best';
-import { type Item, labelOf, statsOf } from '../src/items';
+import { bestQuality, findItemById, type Item, itemsFor, labelOf, statsOf } from '../src/items';
 import { SOURCE_UNKNOWN } from '../src/sources';
 import { addStats } from '../src/stats';
 import type { GearSnapshot } from '../src/tracker';
@@ -124,20 +124,57 @@ describe('gearView', () => {
     expect(ignored).toBe('');
   });
 
-  it('hides ignored upgrades and says what they add together', () => {
-    const { pieces, ignored } = ignoring(snapshot(), false, 'legs', 'feet');
-    expect(pieces.some((row) => row.slot === 'legs' || row.slot === 'feet')).toBe(false);
-    expect(ignored).toMatch(/^Show 2 ignored \(~\+\d\.\d%\)$/);
+  it('shows the next best piece in place of an ignored one', () => {
+    const before = gearView(snapshot()).pieces;
+    const { pieces, ignored } = ignoring(snapshot(), false, 'body', 'feet');
+    for (const slot of ['body', 'feet']) {
+      const next = pieces.filter((row) => row.slot === slot);
+      expect(next).toHaveLength(1);
+      expect(next[0]).toMatchObject({ ignored: false });
+      expect(next[0]!.id).not.toBe(before.find((row) => row.slot === slot)!.id);
+    }
+    expect(ignored).toMatch(/^Show 2 ignored \(\+\d\.\d%\)$/);
   });
 
-  it('gives no total for ignored pieces it cannot judge', () => {
-    expect(ignoring(snapshot({ level: 50 }), false, 'legs').ignored).toBe('Show 1 ignored');
+  it('goes further down the list with every piece ignored', () => {
+    const ids = new Set<number>();
+    for (let i = 0; i < 3; i++) {
+      const { id } = viewWith(snapshot(), sourceOf, { ids, show: false }).pieces.find((row) => row.slot === 'body')!;
+      expect(ids.has(id)).toBe(false);
+      ids.add(id);
+    }
+  });
+
+  it('leaves a slot out once everything for it is ignored', () => {
+    const ids = new Set(itemsFor('body', 56, MNK).map(({ id }) => id));
+    const { pieces, ignored } = viewWith(snapshot(), sourceOf, { ids, show: false });
+    expect(pieces.some((row) => row.slot === 'body')).toBe(false);
+    expect(ignored).toBe(`Show ${ids.size} ignored`);
+  });
+
+  it('ticks what you wear when only ignored pieces beat it', () => {
+    const [best, next] = [gearView(snapshot()), ignoring(snapshot(), false, 'body')].map((view) => view.pieces.find((row) => row.slot === 'body')!.id);
+    const body = bestQuality(findItemById(next!, MNK)!);
+    const row = viewWith(snapshot({ slots: { body } }), sourceOf, { ids: new Set([best!]), show: false }).pieces.find((piece) => piece.slot === 'body');
+    expect(row).toMatchObject({ id: next, worn: true, gain: '' });
+  });
+
+  it('leaves ignored pieces out of the next best ones', () => {
+    const snap = snapshot({ level: 57, slots: { body: bestSet(50, MNK).pieces[2]! } });
+    const openBody = (ids: Set<number>) => {
+      const { key } = viewWith(snap, sourceOf, { ids, show: false }).pieces.find((row) => row.slot === 'body')!;
+      return viewWith(snap, sourceOf, { ids, show: false }, undefined, key).others!.rows.map((row) => row.piece.item.id);
+    };
+    const best = bestSet(57, MNK).pieces[2]!.item.id;
+    expect(openBody(new Set())).not.toHaveLength(0);
+    expect(openBody(new Set([best]))).not.toContain(best);
   });
 
   it('can show ignored upgrades last', () => {
     const { pieces, ignored } = ignoring(snapshot({ slots: { head: bestSet(56, MNK).pieces[1]! } }), true, 'weapon');
     expect(pieces.at(-1)).toMatchObject({ slot: 'weapon', ignored: true });
     expect(pieces.filter((row) => row.ignored)).toHaveLength(1);
+    expect(pieces.filter((row) => row.slot === 'weapon')).toHaveLength(2);
     expect(ignored).toBe('Hide ignored');
   });
 

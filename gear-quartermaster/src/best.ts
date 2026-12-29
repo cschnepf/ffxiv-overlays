@@ -13,11 +13,14 @@ export interface BestSet {
   meldedStats: GearStats;
 }
 
-export function bestFor(slot: Slot, level: number, jobId: number, othersStats: GearStats, taken?: Piece): Piece {
+const NONE: ReadonlySet<number> = new Set();
+
+export function bestFor(slot: Slot, level: number, jobId: number, othersStats: GearStats, taken?: Piece, ignored = NONE): Piece {
+  const items = itemsFor(slot, level, jobId).filter((item) => !(item.unique && item === taken?.item));
+  const wanted = items.filter((item) => !ignored.has(item.id));
   let best: Piece | undefined;
   let bestScore = -Infinity;
-  for (const item of itemsFor(slot, level, jobId)) {
-    if (item.unique && item === taken?.item) continue;
+  for (const item of wanted.length > 0 ? wanted : items) {
     const piece = bestQuality(item);
     const score = scoreOf(addStats(othersStats, statsOf(piece)), level, jobId);
     if (score > bestScore) [best, bestScore] = [piece, score];
@@ -44,15 +47,16 @@ export function meldBonus(piece: Piece, context: GearStats, level: number, jobId
 
 const cache = new Map<string, BestSet>();
 
-export function bestSet(level: number, jobId: number): BestSet {
-  const key = `${jobId}/${level}`;
+// A slot with nothing but ignored pieces keeps its best one, so every set of a level has the same slots.
+export function bestSet(level: number, jobId: number, ignored = NONE): BestSet {
+  const key = [jobId, level, ...[...ignored].sort((a, b) => a - b)].join('/');
   const known = cache.get(key);
   if (known) return known;
 
   const total = (set: Piece[]) => set.reduce((sum, piece) => addStats(sum, statsOf(piece)), nakedStats(level, jobId));
   const worn = SLOTS.filter((slot) => itemsFor(slot, level, jobId).length > 0);
   const pieces: Piece[] = [];
-  for (const slot of worn) pieces.push(bestFor(slot, level, jobId, total(pieces), slot === 'ring' ? pieces[worn.indexOf('ring')] : undefined));
+  for (const slot of worn) pieces.push(bestFor(slot, level, jobId, total(pieces), slot === 'ring' ? pieces[worn.indexOf('ring')] : undefined, ignored));
 
   // The value of each stat depends on the rest of the set, so revisit every slot until nothing changes.
   for (let changed = true; changed; ) {
@@ -60,7 +64,7 @@ export function bestSet(level: number, jobId: number): BestSet {
     worn.forEach((slot, i) => {
       const others = pieces.filter((_, j) => j !== i);
       const othersStats = total(others);
-      const next = bestFor(slot, level, jobId, othersStats, others.find((p) => slot === 'ring' && p.item.slot === 'ring'));
+      const next = bestFor(slot, level, jobId, othersStats, others.find((p) => slot === 'ring' && p.item.slot === 'ring'), ignored);
       const score = (piece: Piece) => scoreOf(addStats(othersStats, statsOf(piece)), level, jobId);
       if (score(next) > score(pieces[i]!)) {
         pieces[i] = next;

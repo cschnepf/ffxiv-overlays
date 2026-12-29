@@ -156,11 +156,19 @@ describe('crafters and gatherers', () => {
     expect(row(tracker, 'weapon').worn).toBe(true);
   });
 
+  it('never suggests a worse piece than the normal quality one you wear', () => {
+    const tracker = crafter([set(wearing({ 0: SAW }))]);
+    expect(row(tracker, 'weapon')).toMatchObject({ worn: false, gain: '+100 craft +60 control' });
+    expect(view(tracker, new Set([SAW])).pieces.find(({ slot }) => slot === 'weapon')).toMatchObject({ id: SAW, worn: true });
+  });
+
   it('offers the next best pieces and keeps ignored ones apart', () => {
     const tracker = crafter([set(wearing({ 0: STARTER_SAW }))]);
     const saw = row(tracker, 'weapon');
     expect(view(tracker, new Set(), saw.key).others?.rows.map(({ name, gain }) => [name, gain])).toEqual([[`Item ${OLD_SAW}`, '+490 craft +295 control']]);
-    expect(view(tracker, new Set([SAW])).ignored).toBe('Show 1 ignored');
+    const without = view(tracker, new Set([SAW]));
+    expect(without.ignored).toBe('Show 1 ignored');
+    expect(without.pieces.find(({ slot }) => slot === 'weapon')).toMatchObject({ id: OLD_SAW, gain: '+490 craft +295 control' });
   });
 
   it('names the job while loading, and says when a job is not covered', () => {
