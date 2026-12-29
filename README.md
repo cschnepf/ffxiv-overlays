@@ -28,7 +28,7 @@ To ignore the first few seconds of each pull, add `?grace=3` (any number of seco
 Compares the gear you're wearing with the best available at your level:
 
 - Your damage as a percentage of best in slot, and how much melds could add
-- Which upgrades are worth getting, biggest first, and where: craft, market board, dungeon or vendor. Click ✕ to ignore one until that job levels up. Ignored upgrades still count in the score, and you can show them again.
+- Which upgrades are worth getting, biggest first, and where: craft, market board, dungeon or vendor. Click ✕ to ignore a piece until that job levels up, and the next best one takes its place. The score still compares you with the best set, ignored pieces included, and you can show them again.
 - Not going to farm the best piece? Click ▾ on it to see up to three next best ones that still beat what you wear, with where to get each. No ▾ means nothing else does.
 - Your stats next to the best set's stats
 

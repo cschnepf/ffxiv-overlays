@@ -81,7 +81,7 @@ function element(tag: string, className: string, ...children: (Node | string)[])
 
 function ignoreButton({ id, ignored }: PieceRow) {
   const created = element('button', 'ignore', ignored ? '↩' : '✕') as HTMLButtonElement;
-  created.title = ignored ? 'Stop ignoring' : 'Ignore until the next level';
+  created.title = ignored ? 'Stop ignoring' : 'Ignore this piece until the next level';
   created.addEventListener('click', () => {
     const snapshot = tracker.snapshot();
     if (!snapshot) return;
@@ -124,6 +124,11 @@ const page = () => (openKey === undefined ? showing : 'others');
 let shown = 0;
 let drawn = '';
 
+function shorten(row: HTMLElement) {
+  row.classList.add('short');
+  row.title = row.querySelector('.source')?.textContent ?? '';
+}
+
 function showPage(rows: HTMLElement[]) {
   const pager = pagers[page()];
   pager.keepWithin(rows.length);
@@ -133,8 +138,10 @@ function showPage(rows: HTMLElement[]) {
   for (const added of rows.slice(pager.start)) {
     $('rows').append(added);
     // One long item name can fill a small window: the buttons matter more than the note.
-    if (shown === 0) $('note').hidden = $('card').offsetHeight > innerHeight;
-    else if ($('card').offsetHeight > innerHeight) {
+    if (shown === 0) {
+      $('note').hidden = $('card').offsetHeight > innerHeight;
+      if ($('card').offsetHeight > innerHeight) shorten(added);
+    } else if ($('card').offsetHeight > innerHeight) {
       added.remove();
       break;
     }

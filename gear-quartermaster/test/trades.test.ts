@@ -156,6 +156,12 @@ describe('crafters and gatherers', () => {
     expect(row(tracker, 'weapon').worn).toBe(true);
   });
 
+  it('never suggests a worse piece than the normal quality one you wear', () => {
+    const tracker = crafter([set(wearing({ 0: SAW }))]);
+    expect(row(tracker, 'weapon')).toMatchObject({ worn: false, gain: '+100 craft +60 control' });
+    expect(view(tracker, new Set([SAW])).pieces.find(({ slot }) => slot === 'weapon')).toMatchObject({ id: SAW, worn: true });
+  });
+
   it('offers the next best pieces and keeps ignored ones apart', () => {
     const tracker = crafter([set(wearing({ 0: STARTER_SAW }))]);
     const saw = row(tracker, 'weapon');

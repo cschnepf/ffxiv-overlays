@@ -1,7 +1,7 @@
 import { type BestSet, bestSet, firstLevel } from './best';
 import { estimateWorn } from './estimate';
 import { MAX_LEVEL } from './formulas';
-import { bestQuality, type Item, itemsFor, labelOf, type Piece, type Slot, statsOf } from './items';
+import { bestQuality, findItemById, type Item, itemsFor, labelOf, type Piece, type Slot, statsOf } from './items';
 import { isMagic, type Job, jobOf, nameOf, type Trade, tradeOf } from './jobs';
 import type { Status } from './loader';
 import { scoreOf } from './score';
@@ -124,14 +124,38 @@ function pieceRow(best: Piece, current: Piece | undefined, estimate: GearStats |
   return { ...row, worn: current ? false : null, gain: gainText(best, gainPct), gainPct, others, hasOthers: others.length > 0 };
 }
 
-function ignoredText(rows: RatedRow[], show: boolean, isTrade = false): string {
-  if (rows.length === 0) return '';
+// A piece you wear after all is no longer ignored.
+function withoutWorn(ids: Set<number>, { slots }: GearSnapshot): Set<number> {
+  const left = new Set(ids);
+  for (const worn of Object.values(slots)) if (isSame(worn, bestQuality(worn.item))) left.delete(worn.item.id);
+  return left;
+}
+
+function ratedRows(pieces: Piece[], seen: (Piece | undefined)[], estimates: GearStats[] | null, stats: GearStats, at: GearSnapshot, ids: Set<number>): RatedRow[] {
+  const shown = new Set(pieces.map((piece) => piece.item.id));
+  const ignored = [...ids].filter((id) => !shown.has(id)).map((id) => findItemById(id, at.jobId)).filter((item) => item !== undefined);
+  const taken = new Set([...pieces, ...Object.values(at.slots), ...[...ids].flatMap((id) => findItemById(id, at.jobId) ?? []).map(bestQuality)].map(labelOf));
+  const rowAt = (piece: Piece, i: number) => pieceRow(piece, seen[i], estimates?.[i], stats, at, taken, ids);
+
+  const rows = pieces.map((piece, i) => {
+    const row = rowAt(piece, i);
+    const worn = seen[i];
+    // With the better pieces ignored, what you wear can be the best that is left.
+    const isBeaten = worn && row.gainPct !== null && row.gainPct <= 0 && ignored.some((item) => item.slot === piece.item.slot);
+    return { ...(isBeaten ? rowAt(worn, i) : row), key: `${piece.item.id}/${i}` };
+  });
+  const ignoredRows = ignored.map((item) => {
+    const inSlot = pieces.flatMap((piece, i) => (piece.item.slot === item.slot ? [rowAt(bestQuality(item), i)] : []));
+    return { ...inSlot.sort(byWorth)[0]!, key: `${item.id}/ignored`, others: [], hasOthers: false };
+  });
+  return mergeSame([...rows, ...ignoredRows].sort(byWorth));
+}
+
+function ignoredText(rows: RatedRow[], show: boolean, lostPct?: number): string {
+  const count = rows.filter((row) => row.ignored).length;
+  if (count === 0) return '';
   if (show) return 'Hide ignored';
-  if (isTrade) return `Show ${rows.length} ignored`;
-  const known = rows.filter((row) => row.gainPct !== null);
-  const total = known.reduce((sum, row) => sum + row.gainPct! * row.count, 0);
-  const estimated = known.length < rows.length || known.some((row) => row.worn === null);
-  return `Show ${rows.length} ignored${known.length ? ` (${estimated ? '~' : ''}${signed(total)})` : ''}`;
+  return `Show ${count} ignored${lostPct === undefined ? '' : ` (${signed(lostPct)})`}`;
 }
 
 function meldText(best: BestSet, at: JobLevel): string {
@@ -140,7 +164,9 @@ function meldText(best: BestSet, at: JobLevel): string {
   return pct < WORTH_IT_PCT ? ` · skip melds (${signed(pct)})` : ` · melds ${signed(pct)}`;
 }
 
-function byWorth(a: RatedRow, b: RatedRow): number {
+type Worth = Pick<RatedRow, 'ignored' | 'worn' | 'gainPct'>;
+
+function byWorth(a: Worth, b: Worth): number {
   return Number(a.ignored) - Number(b.ignored) || Number(a.worn === true) - Number(b.worn === true) || (b.gainPct ?? 0) - (a.gainPct ?? 0);
 }
 
@@ -204,16 +230,13 @@ function preferWorn(best: Piece[], { slots, level, jobId }: GearSnapshot): Piece
 function tradeView(snapshot: GearSnapshot, trade: Trade, sourceOf: (item: Item) => string, ignored: Ignored, outdatedFrom?: number, openKey?: string): GearView {
   const { jobId, level, slots, gearSet } = snapshot;
   const best = bestSet(level, jobId);
-  const pieces = preferWorn(best.pieces, snapshot);
+  const ids = withoutWorn(ignored.ids, snapshot);
+  const pieces = preferWorn(bestSet(level, jobId, ids).pieces, snapshot);
   const seen = wornInstead(pieces, snapshot);
   const isKnown = gearSet === 'matched';
   const stats = Object.values(slots).reduce((sum, piece) => addStats(sum, statsOf(piece)), NO_STATS);
-  const taken = new Set([...pieces, ...Object.values(slots)].map(labelOf));
-  const rated = pieces.map((piece, i) => ({
-    // Whatever a saved set has that is not in the gear list has no useful stats.
-    ...pieceRow(piece, seen[i], isKnown ? NO_STATS : undefined, stats, snapshot, taken, ignored.ids), key: `${piece.item.id}/${i}`,
-  }));
-  const rows = mergeSame(rated.sort(byWorth));
+  // Whatever a saved set has that is not in the gear list has no useful stats.
+  const rows = ratedRows(pieces, seen, isKnown ? pieces.map(() => NO_STATS) : null, stats, snapshot, ids);
   const share = Math.round((scoreOf(stats, level, jobId) / scoreOf(best.stats, level, jobId)) * 100);
   const note = isKnown ? 'melds not counted' : 'to see gains, save a gear set and use the Gear Sets plugin';
   return {
@@ -222,7 +245,7 @@ function tradeView(snapshot: GearSnapshot, trade: Trade, sourceOf: (item: Item) 
     note: outdatedFrom === undefined ? note : outdatedText(outdatedFrom),
     stats: TRADE_STATS.map((stat, i) => ({ name: trade.stats[i]!, yours: isKnown ? stats[stat] : '?', best: best.stats[stat] })),
     pieces: listed(rows, sourceOf, ignored.show),
-    ignored: ignoredText(rows.filter((row) => row.ignored), ignored.show, true),
+    ignored: ignoredText(rows, ignored.show),
     others: othersOf(rows.find((row) => row.key === openKey), sourceOf),
   };
 }
@@ -238,21 +261,23 @@ export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) =
   if (level > MAX_LEVEL) return message(`no data past level ${MAX_LEVEL} yet`);
 
   const best = bestSet(level, jobId);
-  const seen = wornInstead(best.pieces, snapshot);
+  const ids = withoutWorn(ignored.ids, snapshot);
+  const goal = bestSet(level, jobId, ids);
+  const seen = wornInstead(goal.pieces, snapshot);
   const estimates = estimateWorn(snapshot, seen);
   const weapon = slots.weapon ? statsOf(slots.weapon) : estimates?.[0] ?? best.stats;
   const { weaponDamage } = weapon;
   const stats = { ...NO_STATS, ...snapshot.stats, weaponDamage };
-  const taken = new Set([...best.pieces, ...Object.values(slots)].map(labelOf));
-  const rated = best.pieces.map((piece, i) => ({ ...pieceRow(piece, seen[i], estimates?.[i], stats, snapshot, taken, ignored.ids), key: `${piece.item.id}/${i}` }));
-  const rows = mergeSame(rated.sort(byWorth));
+  const rows = ratedRows(goal.pieces, seen, estimates, stats, snapshot, ids);
+  // The search settles for a set that is all but the best, so a set without ignored pieces can come out a hair ahead.
+  const hasIgnoredGoal = goal.pieces.some((piece) => ids.has(piece.item.id));
   return {
     value: `${Math.round((scoreOf(stats, level, jobId) / scoreOf(best.stats, level, jobId)) * 100)}%`,
     detail: `of level ${level} BiS${meldText(best, snapshot)}`,
     note: noteText(snapshot, rows, outdatedFrom),
     stats: statNames(job).map(([key, name]) => ({ name, yours: stats[key], best: best.stats[key] })),
     pieces: listed(rows, sourceOf, ignored.show),
-    ignored: ignoredText(rows.filter((row) => row.ignored), ignored.show),
+    ignored: ignoredText(rows, ignored.show, hasIgnoredGoal ? undefined : Math.max(0, gainOver(goal.stats, best.stats, snapshot))),
     others: othersOf(rows.find((row) => row.key === openKey), sourceOf),
   };
 }

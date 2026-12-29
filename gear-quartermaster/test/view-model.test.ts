@@ -159,13 +159,6 @@ describe('gearView', () => {
     expect(row).toMatchObject({ id: next, worn: true, gain: '' });
   });
 
-  it('never suggests a worse piece than the normal quality one you wear', () => {
-    const claws = { item: jamadhars.item, hq: false };
-    const ids = new Set(itemsFor('weapon', 56, MNK).filter((item) => item.itemLevel >= jamadhars.item.itemLevel).map(({ id }) => id));
-    const { pieces } = viewWith(snapshot({ slots: { weapon: claws } }), sourceOf, { ids, show: false });
-    expect(pieces.find((row) => row.slot === 'weapon')).toMatchObject({ id: jamadhars.item.id, worn: true });
-  });
-
   it('leaves ignored pieces out of the next best ones', () => {
     const snap = snapshot({ level: 57, slots: { body: bestSet(50, MNK).pieces[2]! } });
     const openBody = (ids: Set<number>) => {
