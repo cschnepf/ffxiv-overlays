@@ -90,6 +90,19 @@ describe('crafters and gatherers', () => {
     expect(row(crafter([set(wearing({ 2: SHOWY_HAT }))]), 'head').gain).toBe('+100 craft +300 control +4 CP');
   });
 
+  it('has nothing to offer over gear with the same stats', () => {
+    const WEAVER = 13;
+    setGear(WEAVER, [
+      item(1, 'head', 80, [100, 300, 4]), item(2, 'head', 70, [100, 300, 4]),
+      item(3, 'ring', 80, [0, 50, 20], { unique: true }), item(4, 'ring', 70, [0, 50, 20], { unique: true }), item(5, 'ring', 60, [0, 50, 20], { unique: true }),
+    ]);
+    const tracker = new GearTracker();
+    tracker.setGearSets({ current: 0, sets: [set([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 5, 3, 0], 0, WEAVER)] });
+    tracker.handle(statsLine(1, WEAVER));
+    tracker.setLevel(WEAVER, 80);
+    expect(view(tracker).pieces.map(({ name, worn }) => [name, worn]).sort()).toEqual([['Item 2', true], ['Item 3', true], ['Item 5', true]]);
+  });
+
   it('works with nothing on at all', () => {
     expect(view(crafter([set(FULL.map(() => 0))])).value).toBe('0%');
   });

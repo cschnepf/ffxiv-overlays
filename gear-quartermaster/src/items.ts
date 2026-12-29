@@ -2,6 +2,8 @@ import { type GearStats, NO_STATS } from './stats';
 
 export type Slot = 'weapon' | 'shield' | 'head' | 'body' | 'hands' | 'legs' | 'feet' | 'ears' | 'neck' | 'wrists' | 'ring';
 
+export const SLOTS: Slot[] = ['weapon', 'shield', 'head', 'body', 'hands', 'legs', 'feet', 'ears', 'neck', 'wrists', 'ring', 'ring'];
+
 export interface Item {
   id: number;
   name: string;

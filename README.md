@@ -34,6 +34,8 @@ Compares the gear you're wearing with the best available at your level:
 
 Works for every combat job except the limited ones (Blue Mage and Beastmaster), from level 50. Healers are scored on damage. The percentages are estimates from stat formulas, not simulated rotations. A `~` means the overlay has no stats for the piece you're wearing in that slot, so the gain is estimated from your total stats.
 
+Crafters and gatherers are covered from level 1. The overlay shows what each piece adds in craftsmanship, control and CP, or gathering, perception and GP. The percentage counts the three stats equally, and melds aren't counted. The game never logs these stats, so gains need the [Gear Sets plugin](#gear-sets-plugin-optional) and a saved gear set. Without them you still get the list of best gear and where to get it.
+
 The game doesn't tell overlays exactly what you're wearing. On its own, the overlay reads your stats when you change gear or jobs, and learns individual pieces as you equip them. If it shows nothing yet, swap one piece of gear or your job. For exact gear, add the [Gear Sets plugin](#gear-sets-plugin-optional).
 
 ## Install
@@ -69,8 +71,8 @@ ACT reads the game's network traffic and writes it out as log lines. OverlayPlug
 
 ### Gear Quartermaster
 
-1. **What you're wearing.** The game logs your total stats when you change gear or jobs, and names a piece when you equip it by hand. The overlay combines the two. The log doesn't name the pieces of a gear set, so it keeps what it knew only if the stats still add up. With the plugin, it takes the pieces from your saved set, adds anything you swapped by hand since, and uses the result only if it adds up to your stats. The plugin sends item, job and set numbers, never your character or set names.
-2. **What's available.** The first time you play a job, it downloads that job's gear from XIVAPI, which takes a few seconds. That covers what you'd wear from character level 50 up, and it only suggests pieces your level can equip. It looks up where to get the pieces it shows on Garland Tools.
+1. **What you're wearing.** The game logs your total stats when you change gear or jobs, and names a piece when you equip it by hand. The overlay combines the two. The log doesn't name the pieces of a gear set, so it keeps what it knew only if the stats still add up. With the plugin, it takes the pieces from your saved set, adds anything you swapped by hand since, and uses the result only if it adds up to your stats. Crafter and gatherer sets can't be checked that way, so those are used as saved. The plugin sends item, job and set numbers, never your character or set names.
+2. **What's available.** The first time you play a job, it downloads that job's gear from XIVAPI, which takes a few seconds. That covers what you'd wear from character level 50 up (from level 1 on crafters and gatherers), and it only suggests pieces your level can equip. It looks up where to get the pieces it shows on Garland Tools.
 3. **What's best.** For each slot it picks the piece that gives the most damage with the rest of the set, and repeats until nothing changes. Damage comes from the community's stat formulas.
 
 Downloads are saved on your PC in the overlay's browser storage (IndexedDB), one list per job you play. When the overlay loads, gear lists older than a day and sources older than a week are downloaded again.

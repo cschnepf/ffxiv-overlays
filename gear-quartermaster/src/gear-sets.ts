@@ -1,6 +1,6 @@
 import { baseStats, supportsLevel } from './formulas';
 import { bestQuality, findItemById, itemsFor, type Piece, statsOf } from './items';
-import { jobOf } from './jobs';
+import { jobOf, tradeOf } from './jobs';
 import { addStats, type GearStats, NO_STATS, SUBSTATS } from './stats';
 import { type CharacterStats, slotOf, type Slots, type WornSlot } from './tracker';
 
@@ -35,7 +35,7 @@ const pieces = (slots: Slots) => Object.values(slots) as Piece[];
 const defined = <T extends object>(slots: T) => Object.fromEntries(Object.entries(slots).filter(([, piece]) => piece)) as Slots;
 
 export const unexplained = ({ jobId, level, stats }: Omit<Character, 'slots'>, slots: Slots): GearStats =>
-  addStats({ ...stats, weaponDamage: 0 }, NO_STATS, pieces(slots).reduce((sum, piece) => addStats(sum, statsOf(piece)), baseStats(level, jobId)));
+  addStats({ ...NO_STATS, ...stats }, NO_STATS, pieces(slots).reduce((sum, piece) => addStats(sum, statsOf(piece)), baseStats(level, jobId)));
 
 function read(items: number[], jobId: number): Worn {
   const worn: Worn = { slots: {}, unlisted: [] };
@@ -73,11 +73,18 @@ function bestFit(options: Worn[], character: Character): Worn | undefined {
   return options.filter((worn) => isPlausible(worn, left(worn), character)).sort((a, b) => total(a) - total(b))[0];
 }
 
+// The game never logs crafting or gathering stats, so there is nothing to check these sets against.
+function wornOnTrade(own: GearSets['sets'], current: number, { jobId, slots }: Character): Worn | null {
+  const set = own.find(({ index }) => index === current) ?? own[0];
+  return set ? withSwaps(read(set.items, jobId), slots) : null;
+}
+
 // A saved set can be out of date, so it only counts when its pieces add up to the stats the game reports.
 export function wornFromSets({ current, sets }: GearSets, character: Character): Worn | null {
   const { jobId, level, slots: swaps } = character;
-  if (!jobOf(jobId) || !supportsLevel(level)) return null;
   const own = sets.filter((set) => set.jobId === jobId);
+  if (tradeOf(jobId)) return wornOnTrade(own, current, character);
+  if (!jobOf(jobId) || !supportsLevel(level)) return null;
   const { ring1, ring2, ...others } = swaps;
   // The log does not say which finger a ring goes on.
   const otherFinger = ring1 === null || ring2 === null ? swaps : { ...others, ...(ring2 && { ring1: ring2 }), ...(ring1 && { ring2: ring1 }) };
