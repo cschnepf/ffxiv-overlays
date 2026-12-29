@@ -5,7 +5,7 @@ import { type PositionalTable, PositionalTracker, positionalsView } from './posi
 import { BestRunTracker } from './best-run';
 import { RunStore } from './run-store';
 import { UptimeTracker } from './uptime-tracker';
-import { bestRunView, uptimeView } from './view-model';
+import { bestRunView, isCombatJob, uptimeView } from './view-model';
 
 declare function addOverlayListener(event: string, cb: (e: any) => void): void;
 declare function startOverlayEvents(): void;
@@ -72,16 +72,17 @@ function setGhost(level: number | null) {
 }
 
 function render() {
-  const view = uptimeView(tracker?.snapshot(logNow()) ?? null);
+  const fights = isCombatJob(jobId);
+  const view = uptimeView(tracker?.snapshot(logNow()) ?? null, jobId);
   $('uptime').textContent = view.value;
   $('card').className = `card ${view.heat}`;
   setMercury(view.level);
   $('detail').textContent = view.detail;
-  const best = bestRunView(race?.snapshot(logNow()) ?? null);
+  const best = bestRunView((fights && race?.snapshot(logNow())) || null);
   $('best').textContent = best.text;
   $('best').className = best.tone;
   setGhost(best.ghostLevel);
-  const lines = positionalsView(positionals?.snapshot() ?? []);
+  const lines = positionalsView((fights && positionals?.snapshot()) || []);
   $('positionals').replaceChildren(...lines.map(({ text, missed }) => {
     const div = document.createElement('div');
     div.textContent = text;
