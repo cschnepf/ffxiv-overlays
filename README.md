@@ -17,6 +17,8 @@ Live feedback while you fight:
 - **Best run:** the first time you beat a boss, your uptime through that fight is saved for the job you were on. Next time, the purple marker shows where your best run was at the same moment, so you can race it. Runs where you died, or didn't beat the boss, aren't saved. Best runs stay in the overlay's own storage on your PC.
 - **Positionals:** how many of your rear and flank attacks landed from the right side.
 
+Only combat jobs are scored. On a crafter or gatherer it says "combat jobs only".
+
 To ignore the first few seconds of each pull, add `?grace=3` (any number of seconds) to the address.
 
 ## Gear Quartermaster

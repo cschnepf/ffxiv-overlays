@@ -16,7 +16,12 @@ const levelOf = (pct: number) => Math.min(1, Math.max(0, (pct - SCALE_START) / (
 
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
-export function uptimeView(snapshot: UptimeSnapshot | null): UptimeView {
+const FIRST_CRAFTER = 8;
+const LAST_GATHERER = 18;
+export const isCombatJob = (jobId: number | null) => jobId === null || jobId < FIRST_CRAFTER || jobId > LAST_GATHERER;
+
+export function uptimeView(snapshot: UptimeSnapshot | null, jobId: number | null = null): UptimeView {
+  if (!isCombatJob(jobId)) return { value: '—', heat: 'idle', detail: 'combat jobs only', level: 0 };
   if (!snapshot || snapshot.pct === null || snapshot.heat === null) {
     return { value: '—', heat: 'idle', detail: 'waiting for a pull', level: 0 };
   }

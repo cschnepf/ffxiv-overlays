@@ -24,6 +24,14 @@ describe('uptimeView', () => {
     expect(uptimeView({ ...snapshot, pct }).level).toBeCloseTo(level);
   });
 
+  it.each([8, 15, 16, 18])('says combat jobs only on crafter or gatherer %d, even after a pull', (jobId) => {
+    expect(uptimeView(snapshot, jobId)).toEqual({ value: '—', heat: 'idle', detail: 'combat jobs only', level: 0 });
+  });
+
+  it.each([1, 7, 19, 26, 42, null])('scores job %s', (jobId) => {
+    expect(uptimeView(snapshot, jobId).value).toBe('91%');
+  });
+
   it('waits for a pull when there is no reading', () => {
     expect(uptimeView(null)).toEqual({ value: '—', heat: 'idle', detail: 'waiting for a pull', level: 0 });
     expect(uptimeView({ ...snapshot, pct: null, heat: null })).toMatchObject({ value: '—', heat: 'idle' });
