@@ -25,7 +25,8 @@
   #best { margin-top: 3px; color: #d9c2ff; }
   #best.ahead { color: #8ee6a1; }
   #best.behind { color: #ff9f5b; }
-  #best:empty, #positionals:empty { display: none; }
+  #rotation { color: #ff9f5b; }
+  #best:empty, #positionals:empty, #rotation:empty { display: none; }
   .missed { color: #ff9f5b; }
 </style>
 <script src="https://overlayplugin.github.io/OverlayPlugin/assets/shared/common.min.js"></script>
@@ -49,6 +50,7 @@
   </div>
   <div id="best"></div>
   <div id="positionals"></div>
+  <div id="rotation"></div>
 </div>
 <script src="dist/coach.js"></script>
 </body>

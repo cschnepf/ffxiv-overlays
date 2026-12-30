@@ -16,6 +16,7 @@ Live feedback while you fight:
 - **GCD uptime** for the current pull: how much of the time your global cooldown was rolling. The thermometer starts at 50%, with marks at 85% and 95%. Blue is under 85%, amber is 85–95%, red is above 95%.
 - **Best run:** the first time you beat a boss, your uptime through that fight is saved for the job you were on. Next time, the purple marker shows where your best run was at the same moment, so you can race it. Runs where you died, or didn't beat the boss, aren't saved. Best runs stay in the overlay's own storage on your PC.
 - **Positionals:** how many of your rear and flank attacks landed from the right side.
+- **Rotation:** what to work on, in orange: a buff or damage-over-time effect you let drop, cooldowns you left unused ("Onslaught 3 of 12" means 12 were possible), and your longest pause. It only lists what needs work, so a clean pull shows nothing. It doesn't judge the order you press things in.
 
 Only combat jobs are scored. On a crafter or gatherer it says "combat jobs only".
 
@@ -86,6 +87,8 @@ Downloads are saved on your PC in the overlay's browser storage (IndexedDB), one
 If only Garland Tools is down, the comparison still works without the full source details.
 
 New gear appears once XIVAPI has it. A level cap increase also needs new numbers in `gear-quartermaster/src/formulas.ts` and a run of `node scripts/build-game-data.ts`; until then the overlay says it has no data for the new levels.
+
+For DPS Coach, a patch that changes jobs needs `node scripts/build-gcd-actions.ts`, then `node scripts/check-rotation-table.ts`, which lists every cooldown in `dps-coach/src/rotation-table.ts` that no longer matches the game.
 
 ## Development
 

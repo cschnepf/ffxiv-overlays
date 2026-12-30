@@ -10,7 +10,7 @@ export type Heat = 'cold' | 'warm' | 'hot';
 
 const MIN_SPEED_SAMPLES = 8;
 const MAX_SPEED_GAP_SEC = 3.5;
-const IDLE_WINDOW_SEC = 8;
+export const IDLE_WINDOW_SEC = 8;
 
 export function speedFactor(instantGcdTimes: readonly number[], baseRecastSec: number): number {
   const gaps: number[] = [];

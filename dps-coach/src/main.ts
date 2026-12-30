@@ -3,6 +3,8 @@ import gcdRecasts from '../data/gcd-actions.json';
 import positionalTable from '../data/positionals.json';
 import { type PositionalTable, PositionalTracker, positionalsView } from './positionals';
 import { BestRunTracker } from './best-run';
+import { RotationTracker, rotationView } from './rotation';
+import { rotationTable } from './rotation-table';
 import { RunStore } from './run-store';
 import { UptimeTracker } from './uptime-tracker';
 import { bestRunView, isCombatJob, uptimeView } from './view-model';
@@ -22,6 +24,7 @@ const runs = new RunStore(() => localStorage, graceSec > 0 ? `dps-coach.best-run
 let tracker: UptimeTracker | null = null;
 let positionals: PositionalTracker | null = null;
 let race: BestRunTracker | null = null;
+let rotation: RotationTracker | null = null;
 let jobId: number | null = null;
 let zoneId: number | null = null;
 let lastLogT = 0;
@@ -34,6 +37,7 @@ function setMe(id: number | string) {
   const uptime = new UptimeTracker(hex, recastOf, { graceSec });
   tracker = uptime;
   positionals = new PositionalTracker(hex, positionalTable as unknown as PositionalTable);
+  rotation = new RotationTracker(hex, rotationTable, (t) => uptime.activeUntil(t));
   race = new BestRunTracker(hex, {
     runs,
     pctAt: (t) => uptime.snapshot(t)?.pct ?? null,
@@ -50,6 +54,7 @@ async function findMe() {
   }
   jobId ??= me.Job || null;
   setMe(me.ID);
+  if (me.Job && me.Level) rotation?.setJob(me.Job, me.Level);
 }
 
 function logNow(): number {
@@ -89,6 +94,18 @@ function render() {
     if (missed) div.className = 'missed';
     return div;
   }));
+  renderRotation(fights);
+}
+
+function renderRotation(fights: boolean) {
+  const now = logNow();
+  const snapshot = fights && rotation?.snapshot(now);
+  const lines = snapshot ? rotationView({ ...snapshot, pause: tracker?.longestPause(now) ?? null }) : [];
+  $('rotation').replaceChildren(...lines.map((text) => {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div;
+  }));
 }
 
 addOverlayListener('LogLine', (e) => {
@@ -99,6 +116,7 @@ addOverlayListener('LogLine', (e) => {
   if (event.type === 'playerStats') jobId = event.jobId;
   tracker?.handle(event);
   positionals?.handle(event);
+  rotation?.handle(event);
   // Reads the finished pull's uptime, so it goes after the uptime tracker.
   race?.handle(event);
 });

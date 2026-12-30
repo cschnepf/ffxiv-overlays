@@ -11,6 +11,9 @@ export type LogEvent =
     }
   | { type: 'castStart'; t: number; sourceId: string; actionId: number; castSec: number }
   | { type: 'cancel'; t: number; sourceId: string; actionId: number; reason: string }
+  | { type: 'statusGain'; t: number; statusId: number; durationSec: number; sourceId: string; targetId: string }
+  | { type: 'statusLose'; t: number; statusId: number; sourceId: string; targetId: string }
+  | { type: 'combatant'; t: number; id: string; jobId: number; level: number }
   | { type: 'death'; t: number; targetId: string; sourceId: string }
   | { type: 'inCombat'; t: number; inActCombat: boolean; inGameCombat: boolean }
   | { type: 'dutySignal'; t: number; signal: 'music' | 'victory' }
@@ -79,6 +82,12 @@ export function parseLogLine(line: string[]): LogEvent | null {
       return { type: 'cancel', t, sourceId: line[2] ?? '', actionId: hex(line[4]), reason: line[6] ?? '' };
     case '25':
       return { type: 'death', t, targetId: line[2] ?? '', sourceId: line[4] ?? '' };
+    case '26':
+      return { type: 'statusGain', t, statusId: hex(line[2]), durationSec: num(line[4]), sourceId: line[5] ?? '', targetId: line[7] ?? '' };
+    case '30':
+      return { type: 'statusLose', t, statusId: hex(line[2]), sourceId: line[5] ?? '', targetId: line[7] ?? '' };
+    case '03':
+      return { type: 'combatant', t, id: line[2] ?? '', jobId: hex(line[4]), level: hex(line[5]) };
     case '33': {
       const signal = DUTY_SIGNALS[line[3] ?? ''];
       return signal ? { type: 'dutySignal', t, signal } : null;
