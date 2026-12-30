@@ -90,4 +90,18 @@ describe('UptimeTracker', () => {
   it('has no reading before any combat', () => {
     expect(track([]).snapshot(10)).toBeNull();
   });
+
+  it('finds the longest pause and when it started', () => {
+    const tracker = track([combat(0, true), ...[0, 2.5, 5].map((t) => hit(t, 0x35)), ...[8, 12, 15].map((t) => hit(t, 0x35, '10BBBBBB')), hit(16, 0x35), hit(18.5, 0x35), combat(25, false)]);
+    expect(tracker.longestPause(30)).toEqual({ atSec: 7.5, sec: 8.5 });
+  });
+
+  it('does not call it a pause when nobody could hit the boss', () => {
+    const tracker = track([combat(0, true), hit(0, 0x35), hit(20, 0x35), combat(22, false)]);
+    expect(tracker.longestPause(30)).toBeNull();
+  });
+
+  it('has no pause before any combat', () => {
+    expect(track([]).longestPause(10)).toBeNull();
+  });
 });
