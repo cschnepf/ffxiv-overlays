@@ -126,4 +126,17 @@ describe('system messages', () => {
   it('skips other duty commands', () => {
     expect(parseLogLine(split('33|2026-12-17T13:04:00.0000000-07:00|800375AA|40000007|96|00|00|00|hash'))).toBeNull();
   });
+
+  it('reads statuses gained and lost', () => {
+    expect(parseLogLine('26|2026-12-28T19:38:23.8850000-07:00|A75|Surging Tempest|55.55|10AAAAAA|Someone|40000001|Boss|00|1|1|x'.split('|')))
+      .toMatchObject({ type: 'statusGain', statusId: 0xa75, durationSec: 55.55, sourceId: '10AAAAAA', targetId: '40000001' });
+    expect(parseLogLine('30|2026-12-28T19:41:42.2270000-07:00|A75|Surging Tempest|0.00|10AAAAAA|Someone|40000001|Boss|00|1|1|x'.split('|')))
+      .toMatchObject({ type: 'statusLose', statusId: 0xa75, sourceId: '10AAAAAA', targetId: '40000001' });
+  });
+
+  it('reads the job and synced level of a combatant, without their name', () => {
+    const event = parseLogLine('03|2026-12-30T14:46:59.2160000-07:00|10AAAAAA|Someone|15|5A|0000|4A|World|0|0|1|1'.split('|'));
+    expect(event).toMatchObject({ type: 'combatant', id: '10AAAAAA', jobId: 21, level: 90 });
+    expect(JSON.stringify(event)).not.toContain('Someone');
+  });
 });

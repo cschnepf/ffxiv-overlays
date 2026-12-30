@@ -1,6 +1,6 @@
-import type { Interval, LogEvent } from '@ffxiv/core';
+import { type Interval, type LogEvent, intersect, subtract, union } from '@ffxiv/core';
 import { type PullChange, PullState } from './pull';
-import { type GcdUse, type Heat, activeIntervals, gcdIntervals, heat, speedFactor, uptimePct } from './uptime';
+import { type GcdUse, type Heat, IDLE_WINDOW_SEC, activeIntervals, gcdIntervals, heat, speedFactor, uptimePct } from './uptime';
 
 export type RecastLookup = (actionId: number) => number | undefined;
 
@@ -12,6 +12,8 @@ export interface UptimeSnapshot {
   cancels: number;
   speedFactor: number;
 }
+
+export interface Pause { atSec: number; sec: number }
 
 const BASE_RECAST_SEC = 2.5;
 const isEnemy = (id: string) => id.startsWith('4');
@@ -57,17 +59,31 @@ export class UptimeTracker {
     }
   }
 
-  snapshot(now: number): UptimeSnapshot | null {
-    if (this.combatStart === null) return null;
+  activeUntil(now: number): Interval[] {
+    if (this.combatStart === null) return [];
     const until = Math.min(now, this.combatEnd);
     const dead = this.deadSince === null ? this.dead : [...this.dead, [this.deadSince, until] as const];
-    const active = activeIntervals({
+    return activeIntervals({
       combat: [[this.combatStart, this.combatEnd]],
       dead,
       enemyDamageTimes: this.enemyDamageTimes,
       now: until,
       graceSec: this.options.graceSec,
     });
+  }
+
+  longestPause(now: number): Pause | null {
+    const { combatStart } = this;
+    if (combatStart === null) return null;
+    const gcds = gcdIntervals(this.uses, speedFactor(this.instantTimes, BASE_RECAST_SEC));
+    const pauses = subtract(intersect(this.activeUntil(now), this.hittable()), gcds);
+    const [longest] = pauses.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+    return longest ? { atSec: longest[0] - combatStart, sec: longest[1] - longest[0] } : null;
+  }
+
+  snapshot(now: number): UptimeSnapshot | null {
+    if (this.combatStart === null) return null;
+    const active = this.activeUntil(now);
     const factor = speedFactor(this.instantTimes, BASE_RECAST_SEC);
     const pct = uptimePct(active, gcdIntervals(this.uses, factor));
     return {
@@ -78,6 +94,12 @@ export class UptimeTracker {
       cancels: this.cancels,
       speedFactor: factor,
     };
+  }
+
+  // Uptime keeps counting for a few seconds after the last hit, which would look like a pause when a boss leaves.
+  private hittable(): Interval[] {
+    const times = this.enemyDamageTimes;
+    return union(times.slice(1).map((t, i) => [times[i]!, t] as const).filter(([from, to]) => to - from <= IDLE_WINDOW_SEC));
   }
 
   private onPullChange(t: number, change: PullChange): void {
