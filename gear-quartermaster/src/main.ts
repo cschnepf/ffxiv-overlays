@@ -174,7 +174,7 @@ function render() {
   $('detail').textContent = view.detail;
   const instead = others && (others.rows.length > 0 ? `instead of ${others.insteadOf}:` : `nothing else to get instead of ${others.insteadOf}`);
   $('melds').hidden = view.melds.length === 0 || page() === 'melds';
-  $('note').textContent = instead ?? (page() === 'melds' ? 'materia for the best pieces, guaranteed slots only' : view.note);
+  $('note').textContent = instead ?? (page() === 'melds' ? 'guaranteed slots only' : view.note);
   $('ignored').textContent = page() === 'pieces' ? view.ignored : '';
   $('buttons').hidden = view.stats.length === 0;
   if (others) showPage(others.rows.map(otherElement));
