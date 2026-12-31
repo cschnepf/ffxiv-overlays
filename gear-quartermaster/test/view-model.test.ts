@@ -54,6 +54,46 @@ describe('gearView', () => {
     expect(gearView(snapshot({ level: 50 })).detail).toBe('of level 50 BiS');
   });
 
+  describe('melds', () => {
+    const NAMED = /^\d× (Savage Aim|Savage Might|Heavens' Eye|Quickarm) [IVX]+ \((crit|det|direct hit|skill speed)\)( \+ \d× .+)?$/;
+
+    it('names the materia for each piece of the best set that has slots', () => {
+      const { melds } = gearView(snapshot());
+      const slotted = bestSet(56, MNK).pieces.filter((_, i) => bestSet(56, MNK).melds[i]!.length > 0);
+      expect(melds.map((row) => row.name).sort()).toEqual(slotted.map(labelOf).sort());
+      expect(melds.every((row) => NAMED.test(row.materia))).toBe(true);
+    });
+
+    it('puts pieces you already wear first', () => {
+      const pieces = bestSet(56, MNK).pieces.filter((_, i) => bestSet(56, MNK).melds[i]!.length > 0);
+      const worn = pieces.at(-3)!;
+      const { melds } = gearView(snapshot({ slots: { [worn.item.slot]: worn } }));
+      expect(melds[0]).toMatchObject({ name: labelOf(worn), worn: true });
+      expect(melds.at(-1)!.worn).toBe(false);
+    });
+
+    it('follows the next best piece when one is ignored', () => {
+      const best = bestSet(56, MNK).pieces.find((_, i) => bestSet(56, MNK).melds[i]!.length > 0)!;
+      const { melds } = viewWith(snapshot(), sourceOf, { ids: new Set([best.item.id]), show: false });
+      expect(melds.map((row) => row.name)).not.toContain(labelOf(best));
+    });
+
+    it('lists them even when melds are not worth it', () => {
+      expect(gearView(snapshot({ level: 57 })).melds.length).toBeGreaterThan(0);
+    });
+
+    it('has none when no piece has slots', () => {
+      expect(gearView(snapshot({ level: 50 })).melds).toEqual([]);
+      expect(gearView(null).melds).toEqual([]);
+    });
+
+    it('uses spell speed for casters', () => {
+      const { stats } = bestSet(90, BLM);
+      const text = gearView(snapshot({ jobId: BLM, level: 90, stats })).melds.map((row) => row.materia).join();
+      expect(text).not.toMatch(/Quickarm|skill speed/);
+    });
+  });
+
   it('scores every kind of job', () => {
     for (const jobId of [WAR, BLM]) {
       const { stats } = bestSet(90, jobId);

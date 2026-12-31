@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { bestSet, firstLevel, meldBonus } from '../src/best';
+import { bestSet, firstLevel, meldsFor } from '../src/best';
 import { baseStats, damageMultiplier } from '../src/formulas';
 import { itemsFor, statsOf } from '../src/items';
-import { addStats } from '../src/stats';
+import { addStats, SUBSTATS } from '../src/stats';
 import { JOBS, jamadhars, piece } from './gear';
 
 const { MNK, PLD, WAR, BLM, RPR } = JOBS;
@@ -53,22 +53,39 @@ describe('bestSet', () => {
   it('is stronger with melds than without', () => {
     expect(damageMultiplier(best.meldedStats, 56, MNK)).toBeGreaterThan(damageMultiplier(best.stats, 56, MNK));
   });
+
+  it('says which materia make up the difference', () => {
+    expect(best.melds).toHaveLength(best.pieces.length);
+    for (const stat of SUBSTATS) {
+      const added = best.melds.flat().filter((meld) => meld.stat === stat).reduce((sum, meld) => sum + meld.gain, 0);
+      expect(added).toBe(best.meldedStats[stat] - best.stats[stat]);
+    }
+  });
 });
 
-describe('meldBonus', () => {
+describe('meldsFor', () => {
   const context = { ...baseStats(56, MNK), weaponDamage: 65 };
 
-  it('adds the best materia the item level allows to each slot', () => {
-    const added = meldBonus(jamadhars, context, 56, MNK);
-    expect(added.directHit + added.criticalHit + added.determination + added.speed).toBe(8);
+  it('puts the best materia the item level allows in each slot', () => {
+    expect(meldsFor(jamadhars, context, 56, MNK).map(({ grade, gain }) => ({ grade, gain }))).toEqual([{ grade: 4, gain: 4 }, { grade: 4, gain: 4 }]);
   });
 
   it('never raises a stat past the highest substat on the item', () => {
-    expect(meldBonus(jamadhars, context, 56, MNK).speed).toBe(0);
+    expect(meldsFor(jamadhars, context, 56, MNK).some(({ stat }) => stat === 'speed')).toBe(false);
+  });
+
+  it('asks for no higher a grade than the item has room for', () => {
+    const { item } = jamadhars;
+    const nearlyFull = { hq: false, item: { ...item, itemLevel: 700, melds: 1, stats: { main: 100, criticalHit: 100, determination: 90, directHit: 90, speed: 100, tenacity: 100, piety: 100 } } };
+    expect(meldsFor(nearlyFull, context, 56, MNK)).toEqual([{ stat: expect.stringMatching(/^(determination|directHit)$/), grade: 9, gain: 10 }]);
+  });
+
+  it('leaves slots empty when nothing fits', () => {
+    const full = { hq: false, item: { ...jamadhars.item, stats: { criticalHit: 10, determination: 10, directHit: 10, speed: 10, tenacity: 10, piety: 10 } } };
+    expect(meldsFor(full, context, 56, MNK)).toEqual([]);
   });
 
   it('adds nothing to gear without slots', () => {
-    const added = meldBonus(piece('pair of dreadwyrm claws'), context, 56, MNK);
-    expect(Object.values(added).every((v) => v === 0)).toBe(true);
+    expect(meldsFor(piece('pair of dreadwyrm claws'), context, 56, MNK)).toEqual([]);
   });
 });

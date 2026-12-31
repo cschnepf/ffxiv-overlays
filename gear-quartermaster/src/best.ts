@@ -3,7 +3,7 @@ import { MIN_LEVEL } from './formulas';
 import { jobOf, tradeOf } from './jobs';
 import { bestQuality, itemsFor, type Piece, type Slot, SLOTS, statsOf } from './items';
 import { nakedStats, scoreOf } from './score';
-import { addStats, type GearStats, NO_STATS, SUBSTATS } from './stats';
+import { addStats, type GearStats, NO_STATS, type Substat, SUBSTATS } from './stats';
 
 export const firstLevel = (jobId: number) => (tradeOf(jobId) ? 1 : Math.max(MIN_LEVEL, jobOf(jobId)!.start));
 
@@ -11,6 +11,8 @@ export interface BestSet {
   pieces: Piece[];
   stats: GearStats;
   meldedStats: GearStats;
+  // One list per piece.
+  melds: Meld[][];
 }
 
 const NONE: ReadonlySet<number> = new Set();
@@ -28,21 +30,34 @@ export function bestFor(slot: Slot, level: number, jobId: number, othersStats: G
   return best!;
 }
 
+export interface Meld {
+  stat: Substat;
+  grade: number;
+  gain: number;
+}
+
+const GRADES = materiaGrades.map((materia, i) => ({ ...materia, grade: i + 1 }));
+
 // Approximate: guaranteed slots only, and each stat capped at the item's own highest substat.
-export function meldBonus(piece: Piece, context: GearStats, level: number, jobId: number): GearStats {
+export function meldsFor(piece: Piece, context: GearStats, level: number, jobId: number): Meld[] {
   const own = statsOf(piece);
   const cap = Math.max(...SUBSTATS.map((stat) => own[stat]));
-  const grade = Math.max(0, ...materiaGrades.filter((m) => m.minItemLevel <= piece.item.itemLevel).map((m) => m.value));
+  const usable = GRADES.filter((materia) => materia.minItemLevel <= piece.item.itemLevel).sort((a, b) => a.value - b.value);
+  const strongest = usable.at(-1)?.value ?? 0;
+  const melds: Meld[] = [];
   let bonus = NO_STATS;
   for (let i = 0; i < piece.item.melds; i++) {
     const options = SUBSTATS.map((stat) => {
-      const room = Math.max(0, cap - own[stat] - bonus[stat]);
-      return { ...bonus, [stat]: bonus[stat] + Math.min(grade, room) };
+      const gain = Math.min(strongest, Math.max(0, cap - own[stat] - bonus[stat]));
+      const added = { ...bonus, [stat]: bonus[stat] + gain };
+      return { stat, gain, added, score: scoreOf(addStats(context, added), level, jobId) };
     });
-    const score = (option: GearStats) => scoreOf(addStats(context, option), level, jobId);
-    bonus = options.reduce((a, b) => (score(b) > score(a) ? b : a));
+    const { stat, gain, added } = options.reduce((a, b) => (b.score > a.score ? b : a));
+    if (gain === 0) break;
+    melds.push({ stat, gain, grade: usable.find((materia) => materia.value >= gain)!.grade });
+    bonus = added;
   }
-  return bonus;
+  return melds;
 }
 
 const cache = new Map<string, BestSet>();
@@ -74,8 +89,13 @@ export function bestSet(level: number, jobId: number, ignored = NONE): BestSet {
   }
 
   const stats = total(pieces);
-  const meldedStats = pieces.reduce((sum, piece) => addStats(sum, meldBonus(piece, sum, level, jobId)), stats);
-  const best = { pieces, stats, meldedStats };
+  let meldedStats = stats;
+  const melds = pieces.map((piece) => {
+    const added = meldsFor(piece, meldedStats, level, jobId);
+    for (const { stat, gain } of added) meldedStats = { ...meldedStats, [stat]: meldedStats[stat] + gain };
+    return added;
+  });
+  const best = { pieces, stats, meldedStats, melds };
   cache.set(key, best);
   return best;
 }
