@@ -21,6 +21,7 @@
   .gain { font-weight: 700; color: #9be7a0; }
   .new .name { color: #f0d9a0; }
   .worn .name, .worn .source { color: #9be7a0; }
+  .worn .materia { color: #d3d5dc; }
   .stat { display: grid; grid-template-columns: 1fr 3rem 5rem; margin-top: .15rem; font-size: 1rem; }
   .stat span + span { text-align: right; }
   .yours { font-weight: 600; color: #e8cf97; }
@@ -39,7 +40,7 @@
 <body>
 <div id="card" class="card">
   <div class="track"><div id="score"></div></div>
-  <span id="value" class="value">—</span> <span id="detail"></span>
+  <span id="value" class="value">—</span> <span id="detail"></span> <button id="melds" title="Which materia to meld" hidden>▾</button>
   <div id="note" class="note"></div>
   <div id="rows"></div>
   <button id="ignored"></button>

@@ -1,4 +1,4 @@
-import { type BestSet, bestSet, firstLevel } from './best';
+import { type BestSet, bestSet, firstLevel, type Meld } from './best';
 import { estimateWorn } from './estimate';
 import { MAX_LEVEL } from './formulas';
 import { bestQuality, findItemById, type Item, itemsFor, labelOf, type Piece, type Slot, statsOf } from './items';
@@ -6,7 +6,7 @@ import { isMagic, type Job, jobOf, nameOf, type Trade, tradeOf } from './jobs';
 import type { Status } from './loader';
 import { scoreOf } from './score';
 import { SOURCE_UNKNOWN } from './sources';
-import { addStats, type GearStats, NO_STATS, TRADE_STATS } from './stats';
+import { addStats, type GearStats, NO_STATS, type Substat, TRADE_STATS } from './stats';
 import type { GearSnapshot } from './tracker';
 
 export interface StatRow {
@@ -37,6 +37,12 @@ export interface OtherRow {
   source: string;
 }
 
+export interface MeldRow {
+  name: string;
+  worn: boolean;
+  materia: string;
+}
+
 export interface GearView {
   value: string;
   detail: string;
@@ -45,6 +51,7 @@ export interface GearView {
   pieces: PieceRow[];
   ignored: string;
   others: { insteadOf: string; rows: OtherRow[] } | null;
+  melds: MeldRow[];
 }
 
 export interface Ignored {
@@ -71,7 +78,7 @@ const statNames = (job: Job): [keyof GearStats, string][] => [
   ['speed', isMagic(job) ? 'Spell speed' : 'Skill speed'], ...(job.tank ? [['tenacity', 'Tenacity'] as [keyof GearStats, string]] : []),
 ];
 
-const message = (detail: string): GearView => ({ value: '—', detail, note: '', stats: [], pieces: [], ignored: '', others: null });
+const message = (detail: string): GearView => ({ value: '—', detail, note: '', stats: [], pieces: [], ignored: '', others: null, melds: [] });
 
 type JobLevel = Pick<GearSnapshot, 'jobId' | 'level'>;
 
@@ -164,6 +171,27 @@ function meldText(best: BestSet, at: JobLevel): string {
   return pct < WORTH_IT_PCT ? ` · skip melds (${signed(pct)})` : ` · melds ${signed(pct)}`;
 }
 
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
+
+function materiaName({ stat, grade }: Meld, job: Job): string {
+  const names: Record<Substat, [materia: string, stat: string]> = {
+    criticalHit: ['Savage Aim', 'crit'], determination: ['Savage Might', 'det'], directHit: ["Heavens' Eye", 'direct hit'],
+    speed: isMagic(job) ? ['Quicktongue', 'spell speed'] : ['Quickarm', 'skill speed'], tenacity: ['Battledance', 'tenacity'], piety: ['Piety', 'piety'],
+  };
+  const [materia, short] = names[stat];
+  return `${materia} ${ROMAN[grade - 1]} (${short})`;
+}
+
+function meldRows({ pieces, melds }: BestSet, seen: (Piece | undefined)[], job: Job): MeldRow[] {
+  const rows = pieces.flatMap((piece, i) => {
+    const counts = new Map<string, number>();
+    for (const meld of melds[i]!) counts.set(materiaName(meld, job), (counts.get(materiaName(meld, job)) ?? 0) + 1);
+    const materia = [...counts].map(([name, count]) => `${count}× ${name}`).join(' + ');
+    return materia ? [{ name: labelOf(piece), worn: isSame(piece, seen[i]), materia }] : [];
+  });
+  return rows.sort((a, b) => Number(b.worn) - Number(a.worn));
+}
+
 type Worth = Pick<RatedRow, 'ignored' | 'worn' | 'gainPct'>;
 
 function byWorth(a: Worth, b: Worth): number {
@@ -247,6 +275,7 @@ function tradeView(snapshot: GearSnapshot, trade: Trade, sourceOf: (item: Item) 
     pieces: listed(rows, sourceOf, ignored.show),
     ignored: ignoredText(rows, ignored.show),
     others: othersOf(rows.find((row) => row.key === openKey), sourceOf),
+    melds: [],
   };
 }
 
@@ -273,11 +302,12 @@ export function gearView(snapshot: GearSnapshot | null, sourceOf: (item: Item) =
   const hasIgnoredGoal = goal.pieces.some((piece) => ids.has(piece.item.id));
   return {
     value: `${Math.round((scoreOf(stats, level, jobId) / scoreOf(best.stats, level, jobId)) * 100)}%`,
-    detail: `of level ${level} BiS${meldText(best, snapshot)}`,
+    detail: `of level ${level} BiS${meldText(goal, snapshot)}`,
     note: noteText(snapshot, rows, outdatedFrom),
     stats: statNames(job).map(([key, name]) => ({ name, yours: stats[key], best: best.stats[key] })),
     pieces: listed(rows, sourceOf, ignored.show),
     ignored: ignoredText(rows, ignored.show, hasIgnoredGoal ? undefined : Math.max(0, gainOver(goal.stats, best.stats, snapshot))),
     others: othersOf(rows.find((row) => row.key === openKey), sourceOf),
+    melds: meldRows(goal, seen, job),
   };
 }

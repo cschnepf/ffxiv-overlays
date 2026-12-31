@@ -7,7 +7,7 @@ import { Loader } from './loader';
 import { fetchSource, type Source, sourceText } from './sources';
 import { browserStore } from './store';
 import { GearTracker } from './tracker';
-import { gearView, loadingView, type OtherRow, type PieceRow, type StatRow } from './view-model';
+import { gearView, loadingView, type MeldRow, type OtherRow, type PieceRow, type StatRow } from './view-model';
 import { WaitingLine } from './waiting-line';
 import { fetchGear } from './xivapi';
 
@@ -115,11 +115,14 @@ function pieceElement(row: PieceRow) {
   return element('div', `piece ${kind}`, element('div', 'about', title, where), ...(hasOthers ? [othersButton(row)] : []), ...(worn ? [] : [ignoreButton(row)]));
 }
 
+const meldElement = ({ name, worn, materia }: MeldRow) =>
+  element('div', `piece ${worn ? 'worn' : ''}`, element('div', 'about', element('div', 'name', worn ? `✓ ${name}` : name), element('div', 'source materia', materia)));
+
 const statElement = ({ name, yours, best }: StatRow) =>
   element('div', 'stat', element('span', '', name), element('span', 'yours', String(yours)), element('span', 'best', `BiS ${best}`));
 
-const pagers = { pieces: new Pager(), stats: new Pager(), others: new Pager() };
-let showing: 'pieces' | 'stats' = 'pieces';
+const pagers = { pieces: new Pager(), stats: new Pager(), others: new Pager(), melds: new Pager() };
+let showing: 'pieces' | 'stats' | 'melds' = 'pieces';
 const page = () => (openKey === undefined ? showing : 'others');
 let shown = 0;
 let drawn = '';
@@ -154,13 +157,14 @@ function showPage(rows: HTMLElement[]) {
   const onePage = !pager.canGoBack && end >= rows.length;
   $('back').hidden = onePage;
   $('next').hidden = onePage;
-  $('switch').textContent = { pieces: 'Stats', stats: 'Gear', others: 'Back' }[page()];
+  $('switch').textContent = { pieces: 'Stats', stats: 'Gear', others: 'Back', melds: 'Back' }[page()];
 }
 
 function render() {
   const view = currentView();
   const { others } = view;
   if (!others) openKey = undefined;
+  if (showing === 'melds' && view.melds.length === 0) showing = 'pieces';
   // Redrawing replaces the buttons, which would swallow a click in progress.
   const looks = JSON.stringify([view, page(), pagers[page()].start, textSize, innerWidth, innerHeight]);
   if (looks === drawn) return;
@@ -169,11 +173,12 @@ function render() {
   $('score').style.width = view.value.endsWith('%') ? view.value : '0';
   $('detail').textContent = view.detail;
   const instead = others && (others.rows.length > 0 ? `instead of ${others.insteadOf}:` : `nothing else to get instead of ${others.insteadOf}`);
-  $('note').textContent = instead ?? view.note;
+  $('melds').hidden = view.melds.length === 0 || page() === 'melds';
+  $('note').textContent = instead ?? (page() === 'melds' ? 'materia for the best pieces, guaranteed slots only' : view.note);
   $('ignored').textContent = page() === 'pieces' ? view.ignored : '';
   $('buttons').hidden = view.stats.length === 0;
   if (others) showPage(others.rows.map(otherElement));
-  else showPage(showing === 'pieces' ? view.pieces.map(pieceElement) : view.stats.map(statElement));
+  else showPage({ pieces: () => view.pieces.map(pieceElement), stats: () => view.stats.map(statElement), melds: () => view.melds.map(meldElement) }[showing]());
 }
 
 let textSize = Number(localStorage.getItem(TEXT_SIZE_KEY)) || TEXT_SIZE.default;
@@ -238,6 +243,11 @@ onClick('next', () => pagers[page()].next(shown));
 onClick('switch', () => {
   if (openKey !== undefined) openKey = undefined;
   else showing = showing === 'pieces' ? 'stats' : 'pieces';
+});
+onClick('melds', () => {
+  openKey = undefined;
+  showing = 'melds';
+  pagers.melds = new Pager();
 });
 onClick('ignored', () => {
   showIgnored = !showIgnored;
